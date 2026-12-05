@@ -26,6 +26,37 @@ class MSH_SEO_Meta_Tags {
     }
 
     /**
+     * Hook the search-engine ownership tags. Runs on EVERY site, including
+     * one where Yoast or Rank Math owns the head and init() never runs.
+     *
+     * These tags are not SEO output and duplicate nothing: each is a token
+     * that Google or Bing issued for this site's MSH connection, and another
+     * plugin cannot print it because it never received it. Search Console
+     * connect and instant indexing both rely on the tag being on the
+     * homepage. Leaving it out alongside the other meta tags meant that a
+     * site with Rank Math could never finish connecting.
+     */
+    public static function init_verification() {
+        add_action( 'wp_head', array( __CLASS__, 'output_verification_tags' ), 1 );
+    }
+
+    /**
+     * Print the Google and Bing site-verification tags, site-wide. Not gated
+     * by the meta module toggle: turning meta tags off must not quietly
+     * break site ownership.
+     */
+    public static function output_verification_tags() {
+        $google_verification = get_option( 'msh_seo_google_site_verification', '' );
+        if ( ! empty( $google_verification ) ) {
+            printf( '<meta name="google-site-verification" content="%s" />' . "\n", esc_attr( $google_verification ) );
+        }
+        $bing_verification = get_option( 'msh_seo_bing_site_verification', '' );
+        if ( ! empty( $bing_verification ) ) {
+            printf( '<meta name="msvalidate.01" content="%s" />' . "\n", esc_attr( $bing_verification ) );
+        }
+    }
+
+    /**
      * Remove meta tags from themes/plugins that conflict with MSH SEO.
      */
     public static function remove_conflicting_tags() {
@@ -45,17 +76,8 @@ class MSH_SEO_Meta_Tags {
      * Output all meta tags.
      */
     public static function output_meta_tags() {
-        // Google site verification — output site-wide and BEFORE the meta
-        // module toggle: Google fetches the homepage for META verification,
-        // and disabling the meta module must not silently break ownership.
-        $google_verification = get_option( 'msh_seo_google_site_verification', '' );
-        if ( ! empty( $google_verification ) ) {
-            printf( '<meta name="google-site-verification" content="%s" />' . "\n", esc_attr( $google_verification ) );
-        }
-        $bing_verification = get_option( 'msh_seo_bing_site_verification', '' );
-        if ( ! empty( $bing_verification ) ) {
-            printf( '<meta name="msvalidate.01" content="%s" />' . "\n", esc_attr( $bing_verification ) );
-        }
+        // Verification tags are printed by output_verification_tags(), which
+        // is hooked whether or not this method is.
 
         if ( ! get_option( 'msh_seo_enable_meta', true ) ) {
             return;
@@ -585,8 +607,7 @@ class MSH_SEO_Meta_Tags {
     }
 }
 
-// Note: init() is NOT called here because output_meta_tags is already
-// hooked directly in msh-seo.php via add_action('wp_head', ...).
-// Calling init() here would register output_meta_tags TWICE.
-// Only register the document_title filter here.
-add_filter( 'document_title_parts', array( 'MSH_SEO_Meta_Tags', 'filter_document_title' ) );
+// Hooks are registered from msh-seo.php on plugins_loaded: init_verification()
+// on every site, init() (which includes the document_title_parts filter) only
+// when no other SEO plugin owns the head. The title filter used to be added
+// here, at file load, so it stayed on even when MSH SEO had stood down.

@@ -3,7 +3,7 @@
  * Plugin Name: MSH SEO
  * Plugin URI: https://github.com/sroay/msh-seo-plugin
  * Description: Free SEO tools for WordPress with AI-powered content optimization. Connects to Marketing So High for advanced AI features.
- * Version: 1.5.7
+ * Version: 1.5.8
  * Author: Techno Believe Solutions
  * Author URI: https://technobelieve.com
  * License: GPLv2 or later
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'MSH_SEO_VERSION', '1.5.7' );
+define( 'MSH_SEO_VERSION', '1.5.8' );
 define( 'MSH_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MSH_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -305,6 +305,12 @@ add_action( 'enqueue_block_editor_assets', 'msh_seo_enqueue_block_editor_assets'
  */
 add_action( 'plugins_loaded', 'msh_seo_init_head_output' );
 function msh_seo_init_head_output() {
+	// Search-engine ownership tags first, and on every site. They duplicate
+	// nothing another SEO plugin prints (the tokens were issued to MSH), and
+	// without them a site running Rank Math or Yoast can never finish the
+	// Search Console connect.
+	MSH_SEO_Meta_Tags::init_verification();
+
 	// Two plugins both writing titles, descriptions, Open Graph tags and
 	// canonicals gives every page two of each. That measurably worsens the
 	// user's search results and reads to them as this plugin breaking their

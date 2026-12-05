@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.7
+Stable tag: 1.5.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -96,7 +96,7 @@ Yes. The free Marketing So High plan includes 50 AI operations a month. When the
 
 = Does this conflict with other SEO plugins? =
 
-If Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework or Slim SEO is active, MSH SEO detects it and stops printing meta tags, schema and sitemaps, so pages never get duplicates. A notice tells you when this happens. Redirects, the 404 log, Site Health checks and the AI features keep working.
+If Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework or Slim SEO is active, MSH SEO detects it and stops printing meta tags, schema and sitemaps, so pages never get duplicates. A notice tells you when this happens. Redirects, the 404 log, Site Health checks, the AI features and the Google and Bing site-verification tags keep working.
 
 To switch over completely, use MSH SEO > Import SEO to copy your titles and descriptions from Yoast SEO or Rank Math, then deactivate the old plugin.
 
@@ -180,6 +180,10 @@ Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
 
+= 1.5.8 =
+* Fixed: when Yoast SEO, Rank Math or another SEO plugin was active, MSH SEO also stopped printing the Google and Bing site-verification tags, so the one-click Search Console connect could never finish on those sites. The verification tags now print on every site; titles, descriptions, schema and sitemaps still stand down as before.
+* Fixed: MSH SEO titles could still be applied to the page title while another SEO plugin was in charge of the head. The title now stands down with the other meta tags.
+
 = 1.5.7 =
 * Fixed: on a site that shows its latest posts on the front page, the blog listing (and every /page/N/) named its first post as its canonical address, so search engines treated the listing as a copy of one article. Each listing page now points to itself.
 * Changed: IndexNow announces a new post immediately, and an edit to an already-published post at most once a week, instead of on every save. The sitemap address is no longer sent with each submission; register sitemaps with search engines directly.
@@ -230,6 +234,9 @@ Privacy Policy: https://marketingsohigh.com/privacy
 For releases before 1.3.0, see [changelog.txt](https://plugins.svn.wordpress.org/msh-seo/trunk/changelog.txt).
 
 == Upgrade Notice ==
+
+= 1.5.8 =
+Recommended if you also run Yoast SEO or Rank Math: Search Console could not be connected from MSH, because the verification tag was left out. Fixed.
 
 = 1.5.7 =
 Recommended if your latest posts are your front page: the blog listing told search engines it was a copy of its first post. Fixed.
