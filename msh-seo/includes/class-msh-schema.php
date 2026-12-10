@@ -106,6 +106,19 @@ class MSH_SEO_Schema {
      * @param WP_Post $post The current post object.
      * @return array Array of schema arrays.
      */
+    /**
+     * Whether the post body already holds a FAQPage JSON-LD block.
+     *
+     * @param string $content Raw post content.
+     * @return bool
+     */
+    public static function content_has_inline_faq_schema( $content ) {
+        if ( false === stripos( (string) $content, 'application/ld+json' ) ) {
+            return false;
+        }
+        return (bool) preg_match( '/<script[^>]*application\/ld\+json[^>]*>(?:(?!<\/script>)[\s\S])*?"@type"\s*:\s*"FAQPage"/i', (string) $content );
+    }
+
     private static function get_single_schemas( WP_Post $post ) {
         $schemas = array();
         $content = $post->post_content;
@@ -113,7 +126,14 @@ class MSH_SEO_Schema {
         // Check for user override.
         $override = get_post_meta( $post->ID, '_msh_seo_schema_type', true );
 
-        if ( 'faq' === $override ) {
+        // MSH's content pipeline writes its own FAQPage JSON-LD into the post
+        // body. A second FAQPage here made every such post carry two, which
+        // Google reports as duplicate structured data.
+        $inline_faq = self::content_has_inline_faq_schema( $content );
+
+        if ( 'faq' === $override && $inline_faq ) {
+            // The body already carries it.
+        } elseif ( 'faq' === $override ) {
             $faq = self::get_faq_schema( $post );
             if ( $faq ) {
                 $schemas[] = $faq;
@@ -132,7 +152,9 @@ class MSH_SEO_Schema {
             $faq_items   = self::extract_faq_items( $content );
             $howto_steps = self::extract_howto_steps( $content );
 
-            if ( count( $faq_items ) >= 2 ) {
+            if ( $inline_faq && count( $faq_items ) >= 2 ) {
+                // The body carries the FAQPage; this post is a FAQ, not a HowTo.
+            } elseif ( count( $faq_items ) >= 2 ) {
                 $schemas[] = self::get_faq_schema( $post, $faq_items );
             } elseif ( count( $howto_steps ) >= 2 ) {
                 $schemas[] = self::get_howto_schema( $post, $howto_steps );

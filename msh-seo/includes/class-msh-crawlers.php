@@ -30,6 +30,16 @@ class MSH_SEO_Crawlers {
         'PerplexityBot'    => 'Perplexity AI',
         'Cohere-ai'        => 'Cohere',
         'Meta-ExternalAgent' => 'Meta AI',
+        // Search and answer bots: these fetch pages to cite them in answers.
+        // Blocking one removes the site from that engine's answers. Search
+        // crawlers (Bingbot, Googlebot, Applebot, YandexBot) are left to the
+        // User-agent: * group, so they keep its wp-admin rule.
+        'OAI-SearchBot'    => 'ChatGPT search',
+        'ChatGPT-User'     => 'ChatGPT (user request)',
+        'Claude-SearchBot' => 'Claude search',
+        'Claude-User'      => 'Claude (user request)',
+        'Perplexity-User'  => 'Perplexity (user request)',
+        'Applebot-Extended' => 'Apple Intelligence',
     );
 
     /**

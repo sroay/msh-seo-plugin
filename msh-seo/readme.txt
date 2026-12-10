@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.8
+Stable tag: 1.5.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,11 @@ Terms of Service: https://marketingsohigh.com/terms
 Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
+
+= 1.5.9 =
+* Fixed: posts whose body already carries a FAQPage block (MSH writes one into every article) no longer get a second FAQPage from the plugin. Google reported the pair as duplicate structured data.
+* New: IndexNow now also hears about addresses that stop being pages. Unpublishing, trashing or making a post private, and every new redirect (added by hand or by MSH), sends the old address to Bing, Yandex, Seznam and Naver so they follow the change now instead of on a later crawl.
+* New: robots.txt names the answer-engine fetchers too (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, Perplexity-User, Applebot-Extended), each allowed unless you block it in the settings.
 
 = 1.5.8 =
 * Fixed: when Yoast SEO, Rank Math or another SEO plugin was active, MSH SEO also stopped printing the Google and Bing site-verification tags, so the one-click Search Console connect could never finish on those sites. The verification tags now print on every site; titles, descriptions, schema and sitemaps still stand down as before.
