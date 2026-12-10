@@ -84,6 +84,65 @@ class MSH_SEO_Indexing {
         // Deferred submission handler — publish hooks only SCHEDULE this, so
         // the editor's publish request is never blocked by indexing HTTP calls.
         add_action( 'msh_seo_scheduled_submit', array( __CLASS__, 'handle_deferred_submit' ), 10, 2 );
+
+        // Changed addresses that are no longer pages: an unpublished post, the
+        // source of a new redirect. Sent as they are, never resolved first.
+        add_action( 'msh_seo_scheduled_submit_removed', array( __CLASS__, 'handle_removed_submit' ), 10, 1 );
+    }
+
+    /**
+     * Announce addresses that stopped being pages, so Bing, Yandex, Seznam and
+     * Naver recrawl them and drop or move them instead of waiting weeks.
+     * Deferred to wp-cron like a publish. Only this site's own URLs are kept.
+     *
+     * @param string[] $urls Absolute URLs or site-relative paths.
+     * @return void
+     */
+    public static function queue_removed_urls( $urls ) {
+        if ( ! self::enabled() || empty( $urls ) ) {
+            return;
+        }
+        $host  = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+        $clean = array();
+        foreach ( (array) $urls as $u ) {
+            $u = trim( (string) $u );
+            if ( '' === $u ) {
+                continue;
+            }
+            if ( 0 === strpos( $u, '/' ) && 0 !== strpos( $u, '//' ) ) {
+                // A rule's source may carry a sub-folder install's prefix
+                // (/blog/old-post) or leave it off (/old-post), as matching does.
+                $home_path = rtrim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
+                if ( '' !== $home_path && 0 !== strpos( $u, $home_path . '/' ) ) {
+                    $u = $home_path . $u;
+                }
+                $u = wp_parse_url( home_url(), PHP_URL_SCHEME ) . '://' . wp_parse_url( home_url(), PHP_URL_HOST ) . $u;
+            }
+            if ( strtolower( (string) wp_parse_url( $u, PHP_URL_HOST ) ) !== $host ) {
+                continue;
+            }
+            $clean[] = esc_url_raw( $u );
+        }
+        $clean = array_values( array_unique( array_filter( $clean ) ) );
+        if ( empty( $clean ) ) {
+            return;
+        }
+        wp_schedule_single_event( time(), 'msh_seo_scheduled_submit_removed', array( array_slice( $clean, 0, 500 ) ) );
+        if ( function_exists( 'spawn_cron' ) ) {
+            spawn_cron();
+        }
+    }
+
+    /**
+     * wp-cron runner for queue_removed_urls().
+     *
+     * @param string[] $urls URLs to announce.
+     * @return void
+     */
+    public static function handle_removed_submit( $urls ) {
+        if ( ! empty( $urls ) && is_array( $urls ) ) {
+            self::submit_urls( $urls, false );
+        }
     }
 
     /**
@@ -166,7 +225,7 @@ class MSH_SEO_Indexing {
      * @param array $urls Array of URL strings to submit.
      * @return bool True if the submission was accepted, false otherwise.
      */
-    public static function submit_urls( $urls ) {
+    public static function submit_urls( $urls, $resolve = true ) {
         if ( empty( $urls ) || ! self::enabled() ) {
             return false;
         }
@@ -177,7 +236,9 @@ class MSH_SEO_Indexing {
         // A publish or an autopilot update sends a handful of URLs, so each is
         // checked against the live site. A bulk run maps its URLs in
         // submit_all() instead: hundreds of lookups would stall the request.
-        if ( count( $urls ) <= self::RESOLVE_LIMIT ) {
+        // Removed addresses are sent as they are: resolving a redirect source
+        // would announce its target instead.
+        if ( $resolve && count( $urls ) <= self::RESOLVE_LIMIT ) {
             $urls = array_map( array( __CLASS__, 'public_url' ), $urls );
         }
         $urls = array_values( array_unique( $urls ) );
@@ -382,8 +443,19 @@ class MSH_SEO_Indexing {
      * @return void
      */
     public static function on_post_status_change( $new_status, $old_status, $post ) {
-        // Only act on publish transitions, and only when IndexNow is on.
-        if ( 'publish' !== $new_status || ! self::enabled() ) {
+        if ( ! self::enabled() ) {
+            return;
+        }
+
+        // A live post taken down (trash, draft, private): its address now 404s
+        // or redirects, and the engines should learn that now.
+        if ( 'publish' === $old_status && 'publish' !== $new_status ) {
+            self::on_unpublish( $post );
+            return;
+        }
+
+        // Otherwise only act on publish transitions.
+        if ( 'publish' !== $new_status ) {
             return;
         }
 
@@ -437,6 +509,37 @@ class MSH_SEO_Indexing {
      * @param string $google_url Permalink for the Google Indexing API ping.
      * @return void
      */
+    /**
+     * The address a post had while it was live, announced as removed.
+     *
+     * By the time this runs a trashed post's slug ends in "__trashed"; the
+     * slug it was published under is kept in _wp_desired_post_slug.
+     *
+     * @param WP_Post $post The post that stopped being public.
+     * @return void
+     */
+    private static function on_unpublish( $post ) {
+        if ( ! $post instanceof WP_Post || wp_is_post_revision( $post->ID ) || wp_is_post_autosave( $post->ID ) ) {
+            return;
+        }
+        $type = get_post_type_object( $post->post_type );
+        if ( ! $type || ! $type->public ) {
+            return;
+        }
+        $live              = clone $post;
+        $live->post_status = 'publish';
+        $desired           = get_post_meta( $post->ID, '_wp_desired_post_slug', true );
+        if ( $desired ) {
+            $live->post_name = $desired;
+        } else {
+            $live->post_name = preg_replace( '/__trashed(?:-\d+)?$/', '', (string) $post->post_name );
+        }
+        $url = get_permalink( $live );
+        if ( $url ) {
+            self::queue_removed_urls( array( $url ) );
+        }
+    }
+
     public static function handle_deferred_submit( $urls, $google_url = '' ) {
         if ( ! empty( $urls ) && is_array( $urls ) ) {
             self::submit_urls( $urls );

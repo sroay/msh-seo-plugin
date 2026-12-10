@@ -631,6 +631,7 @@ class MSH_SEO_Beacon {
 
 		$applied = 0;
 		$skipped = 0;
+		$moved   = array();
 
 		if ( empty( $rules ) || ! is_array( $rules ) ) {
 			return array( 'applied' => 0, 'skipped' => 0 );
@@ -684,9 +685,16 @@ class MSH_SEO_Beacon {
 
 			if ( $ok ) {
 				$applied++;
+				$moved[] = $source;
 			} else {
 				$skipped++;
 			}
+		}
+
+		// A new redirect changes what its source address answers; tell the
+		// IndexNow engines so they follow it now rather than on a later crawl.
+		if ( ! empty( $moved ) && class_exists( 'MSH_SEO_Indexing' ) ) {
+			MSH_SEO_Indexing::queue_removed_urls( $moved );
 		}
 
 		return array( 'applied' => $applied, 'skipped' => $skipped );

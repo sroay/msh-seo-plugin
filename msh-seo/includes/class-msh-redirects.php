@@ -328,6 +328,9 @@ class MSH_SEO_Redirects {
                     $wpdb->replace( $wpdb->prefix . 'msh_seo_redirects', array(
                         'source_url' => $source, 'target_url' => $target, 'redirect_type' => $type,
                     ), array( '%s', '%s', '%d' ) );
+                    if ( class_exists( 'MSH_SEO_Indexing' ) ) {
+                        MSH_SEO_Indexing::queue_removed_urls( array( $source ) );
+                    }
                     echo '<div class="notice notice-success"><p>Redirect saved.</p></div>';
                 }
             } elseif ( 'delete' === $action ) {
