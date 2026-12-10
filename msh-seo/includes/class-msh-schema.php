@@ -43,8 +43,17 @@ class MSH_SEO_Schema {
 
         $graph = array();
 
-        // Organization schema on every page (lightweight, expected by Google).
-        $graph[] = self::get_organization_schema();
+        // 1.6.3: a location page carries the graph MSH built for it (Service,
+        // areaServed, breadcrumbs, FAQ). Print that once and leave out the
+        // defaults that would repeat it. Empty for every other page, and for a
+        // location with no stored schema, which keeps the default output.
+        $location_nodes = is_singular() ? MSH_SEO_Locations::stored_schema_nodes( get_queried_object() ) : array();
+
+        // Organization schema on every page (lightweight, expected by Google),
+        // unless the stored graph already names the organization.
+        if ( ! $location_nodes || ! MSH_SEO_Locations::nodes_have_type( $location_nodes, 'Organization' ) ) {
+            $graph[] = self::get_organization_schema();
+        }
 
         // WebSite + SearchAction on the homepage only.
         if ( is_front_page() || is_home() ) {
@@ -52,7 +61,7 @@ class MSH_SEO_Schema {
         }
 
         // BreadcrumbList on every page except the homepage.
-        if ( ! is_front_page() ) {
+        if ( ! is_front_page() && ! $location_nodes ) {
             $breadcrumb = self::get_breadcrumb_schema();
             if ( $breadcrumb ) {
                 $graph[] = $breadcrumb;
@@ -63,7 +72,11 @@ class MSH_SEO_Schema {
         if ( is_singular() ) {
             $post = get_queried_object();
 
-            if ( $post instanceof WP_Post ) {
+            if ( $post instanceof WP_Post && $location_nodes ) {
+                foreach ( $location_nodes as $node ) {
+                    $graph[] = $node;
+                }
+            } elseif ( $post instanceof WP_Post ) {
                 $schemas = self::get_single_schemas( $post );
                 foreach ( $schemas as $schema ) {
                     $graph[] = $schema;
@@ -414,6 +427,16 @@ class MSH_SEO_Schema {
                         'item'     => esc_url( get_category_link( $cat->term_id ) ),
                     );
                 }
+            }
+
+            // 1.6.3: locations sit under their hub (Home > Where we work > City).
+            if ( $post instanceof WP_Post && MSH_SEO_Locations::POST_TYPE === $post->post_type && MSH_SEO_Locations::hub_url() ) {
+                $items[] = array(
+                    '@type'    => 'ListItem',
+                    'position' => $position++,
+                    'name'     => esc_html( MSH_SEO_Locations::hub_title() ),
+                    'item'     => esc_url( MSH_SEO_Locations::hub_url() ),
+                );
             }
 
             // For hierarchical pages, add parent pages.

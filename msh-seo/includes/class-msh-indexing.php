@@ -658,7 +658,7 @@ class MSH_SEO_Indexing {
      */
     public static function submit_all() {
         $ids = get_posts( array(
-            'post_type'   => array( 'post', 'page' ),
+            'post_type'   => post_type_exists( MSH_SEO_Locations::POST_TYPE ) ? array( 'post', 'page', MSH_SEO_Locations::POST_TYPE ) : array( 'post', 'page' ),
             'post_status' => 'publish',
             'numberposts' => -1,
             'fields'      => 'ids',

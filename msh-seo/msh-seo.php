@@ -3,7 +3,7 @@
  * Plugin Name: MSH SEO
  * Plugin URI: https://github.com/sroay/msh-seo-plugin
  * Description: Free SEO tools for WordPress with AI-powered content optimization. Connects to Marketing So High for advanced AI features.
- * Version: 1.6.2
+ * Version: 1.6.3
  * Author: Techno Believe Solutions
  * Author URI: https://technobelieve.com
  * License: GPLv2 or later
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'MSH_SEO_VERSION', '1.6.2' );
+define( 'MSH_SEO_VERSION', '1.6.3' );
 define( 'MSH_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MSH_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -46,6 +46,7 @@ require_once MSH_SEO_DIR . 'includes/class-msh-upgrade.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-auth.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-signing.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-content.php';
+require_once MSH_SEO_DIR . 'includes/class-msh-locations.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-api.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-admin.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-seo-analysis.php';
@@ -95,6 +96,9 @@ function msh_seo_activate() {
     // would make empty tables beside the ones holding the redirect rules.
     MSH_SEO_Upgrade::maybe_run();
     MSH_SEO_Redirects::create_tables();
+    // init has not fired yet: register the location post type so its rules
+    // are in the flush below.
+    MSH_SEO_Locations::on_activate();
     flush_rewrite_rules();
 }
 register_activation_hook( __FILE__, 'msh_seo_activate' );
@@ -182,6 +186,15 @@ function msh_seo_admin_menu() {
         'manage_options',
         'msh-seo-analytics',
         'msh_seo_analytics_page'
+    );
+
+    // 1.6.3: city and area pages MSH writes (the post type's own list screen).
+    add_submenu_page(
+        'msh-seo',
+        __( 'Locations', 'msh-seo' ),
+        __( 'Locations', 'msh-seo' ),
+        'edit_posts',
+        'edit.php?post_type=msh_location'
     );
 }
 add_action( 'admin_menu', 'msh_seo_admin_menu' );
@@ -400,6 +413,10 @@ MSH_SEO_Hand_Edit::init();
 MSH_SEO_Beacon::init();
 MSH_SEO_Signing::init();
 MSH_SEO_Content::init();
+
+// msh_location post type, "Where we work" hub (1.6.3). Registered on every
+// site: the pages exist whichever plugin owns the head.
+MSH_SEO_Locations::init();
 
 // Google Analytics tag delivered by the MSH dashboard (direct push, /verify
 // reply, or beacon reply). Outside the SEO-plugin conflict gate on purpose:

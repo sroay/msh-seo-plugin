@@ -135,7 +135,12 @@ class MSH_SEO_Breadcrumbs {
         // contains "</script>" cannot end the script element early.
         $json = wp_json_encode( $schema, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP );
 
-        if ( $json ) {
+        // 1.6.3: a location page already prints the BreadcrumbList MSH stored
+        // with it; a second one is duplicate structured data.
+        $stored_has_crumbs = is_singular()
+            && MSH_SEO_Locations::nodes_have_type( MSH_SEO_Locations::stored_schema_nodes( get_queried_object() ), 'BreadcrumbList' );
+
+        if ( $json && ! $stored_has_crumbs ) {
             $output .= "\n" . wp_get_inline_script_tag( $json, array( 'type' => 'application/ld+json' ) );
         }
 
@@ -264,6 +269,14 @@ class MSH_SEO_Breadcrumbs {
                         'position' => $position++,
                     );
                 }
+            }
+            // 1.6.3: locations sit under their hub: Home > Where we work > City.
+            elseif ( MSH_SEO_Locations::POST_TYPE === $post->post_type && MSH_SEO_Locations::hub_url() ) {
+                $trail[] = array(
+                    'title'    => MSH_SEO_Locations::hub_title(),
+                    'url'      => MSH_SEO_Locations::hub_url(),
+                    'position' => $position++,
+                );
             }
             // Hierarchical pages — add parent pages.
             elseif ( is_post_type_hierarchical( $post->post_type ) && $post->post_parent ) {

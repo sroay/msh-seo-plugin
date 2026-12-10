@@ -253,6 +253,11 @@ class MSH_SEO_Meta_Tags {
             }
             $description = sprintf( 'Archive for %s on %s.', $title, $site_name );
             $canonical   = '';  // Let WP handle date archive URLs
+        } elseif ( is_post_type_archive( MSH_SEO_Locations::POST_TYPE ) ) {
+            // 1.6.3: the "Where we work" hub.
+            $title       = MSH_SEO_Locations::hub_title();
+            $description = MSH_SEO_Locations::hub_description();
+            $canonical   = MSH_SEO_Locations::hub_url();
         }
 
         // Trim description
