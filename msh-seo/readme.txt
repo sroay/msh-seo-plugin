@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.10
+Stable tag: 1.5.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,9 @@ Terms of Service: https://marketingsohigh.com/terms
 Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
+
+= 1.5.11 =
+* New: when a person edits a post's SEO title or description in WordPress, the plugin notes it and the daily check-in tells MSH, which then leaves that title and description alone for 30 days instead of rewriting them.
 
 = 1.5.10 =
 * New: each post gets a short call-to-action box after the first paragraph (or the quick-answer box) and before the middle H2, worded for the post's topic and the site's offer. Links carry UTM tags. Override per post with the `msh_cta_override` meta; turn off with the `msh_seo_pcta_enabled` option.
