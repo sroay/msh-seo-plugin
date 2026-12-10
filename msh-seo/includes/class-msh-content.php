@@ -366,8 +366,9 @@ class MSH_SEO_Content {
 		$msh_id = sanitize_text_field( (string) $request['id'] );
 		$p      = $request->get_json_params();
 		$p      = is_array( $p ) ? $p : array();
-		$mode   = (string) ( $p['mode'] ?? $request->get_param( 'mode' ) ?? '' );
-		$target = (string) ( $p['target'] ?? $request->get_param( 'target' ) ?? '' );
+		// Only the signed JSON body counts: the signature does not cover the query string.
+		$mode   = (string) ( $p['mode'] ?? '' );
+		$target = (string) ( $p['target'] ?? '' );
 		if ( ! in_array( $mode, array( 'draft', 'trash', 'redirect' ), true ) ) {
 			return self::err( 'msh_bad_mode', 'mode must be draft, trash or redirect.' );
 		}
