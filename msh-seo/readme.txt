@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.9
+Stable tag: 1.5.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,9 @@ Terms of Service: https://marketingsohigh.com/terms
 Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
+
+= 1.5.10 =
+* New: each post gets a short call-to-action box after the first paragraph (or the quick-answer box) and before the middle H2, worded for the post's topic and the site's offer. Links carry UTM tags. Override per post with the `msh_cta_override` meta; turn off with the `msh_seo_pcta_enabled` option.
 
 = 1.5.9 =
 * Fixed: posts whose body already carries a FAQPage block (MSH writes one into every article) no longer get a second FAQPage from the plugin. Google reported the pair as duplicate structured data.
