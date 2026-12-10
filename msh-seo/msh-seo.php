@@ -3,7 +3,7 @@
  * Plugin Name: MSH SEO
  * Plugin URI: https://github.com/sroay/msh-seo-plugin
  * Description: Free SEO tools for WordPress with AI-powered content optimization. Connects to Marketing So High for advanced AI features.
- * Version: 1.5.9
+ * Version: 1.5.10
  * Author: Techno Believe Solutions
  * Author URI: https://technobelieve.com
  * License: GPLv2 or later
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'MSH_SEO_VERSION', '1.5.9' );
+define( 'MSH_SEO_VERSION', '1.5.10' );
 define( 'MSH_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MSH_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -73,6 +73,7 @@ require_once MSH_SEO_DIR . 'includes/class-msh-beacon.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-tracking.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-conflicts.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-site-health.php';
+require_once MSH_SEO_DIR . 'includes/cta.php';
 
 /**
  * Activation hook: flush rewrite rules.
