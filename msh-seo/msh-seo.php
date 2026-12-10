@@ -3,7 +3,7 @@
  * Plugin Name: MSH SEO
  * Plugin URI: https://github.com/sroay/msh-seo-plugin
  * Description: Free SEO tools for WordPress with AI-powered content optimization. Connects to Marketing So High for advanced AI features.
- * Version: 1.6.3
+ * Version: 1.6.4
  * Author: Techno Believe Solutions
  * Author URI: https://technobelieve.com
  * License: GPLv2 or later
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'MSH_SEO_VERSION', '1.6.3' );
+define( 'MSH_SEO_VERSION', '1.6.4' );
 define( 'MSH_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MSH_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -45,6 +45,7 @@ function msh_seo_app_url( $path, $campaign ) {
 require_once MSH_SEO_DIR . 'includes/class-msh-upgrade.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-auth.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-signing.php';
+require_once MSH_SEO_DIR . 'includes/class-msh-redirect-rules.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-content.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-locations.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-api.php';
@@ -74,6 +75,8 @@ require_once MSH_SEO_DIR . 'includes/class-msh-conversion.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-answer.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-hand-edit.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-beacon.php';
+require_once MSH_SEO_DIR . 'includes/class-msh-redirect-api.php';
+require_once MSH_SEO_DIR . 'includes/class-msh-events.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-tracking.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-conflicts.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-site-health.php';
@@ -413,6 +416,8 @@ MSH_SEO_Hand_Edit::init();
 MSH_SEO_Beacon::init();
 MSH_SEO_Signing::init();
 MSH_SEO_Content::init();
+MSH_SEO_Redirect_API::init();
+MSH_SEO_Events::init();
 
 // msh_location post type, "Where we work" hub (1.6.3). Registered on every
 // site: the pages exist whichever plugin owns the head.

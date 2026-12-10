@@ -206,21 +206,28 @@ class MSH_SEO_Redirects {
         // Most specific first: the full URI, then the path, then the path with
         // the subfolder prefix removed. '' never matches a stored source, so
         // the third slot is inert on a root install.
+        // 1.6.4: a rule stored with the other trailing-slash form of the path
+        // (MSH writes the permalink, /blog/post/, visitors often ask for
+        // /blog/post) matches too, after the exact forms. '' never matches.
+        $alt = class_exists( 'MSH_SEO_Redirect_Rules' ) ? MSH_SEO_Redirect_Rules::alt_slash( $path ) : '';
         $redirect = $wpdb->get_row( $wpdb->prepare(
             'SELECT id, source_url, target_url, redirect_type, note FROM %i
-              WHERE source_url IN ( %s, %s, %s )
+              WHERE source_url IN ( %s, %s, %s, %s )
            ORDER BY CASE
                       WHEN source_url = %s THEN 0
                       WHEN source_url = %s THEN 1
-                      ELSE 2
+                      WHEN source_url = %s THEN 2
+                      ELSE 3
                     END
               LIMIT 1',
             $table,
             $request,
             $path,
             '' !== $relative ? $relative : '\0no-match',
+            '' !== $alt && $alt !== $path ? $alt : '\0no-match',
             $request,
-            $path
+            $path,
+            '' !== $alt && $alt !== $path ? $alt : '\0no-match'
         ) );
 
         // A rule MSH created by itself (for a URL that was 404ing) must not
@@ -231,6 +238,24 @@ class MSH_SEO_Redirects {
         // redirecting a live page somewhere else can be exactly what they want.
         if ( $redirect && self::is_automatic( $redirect->note ) && ! is_404() ) {
             $redirect = null;
+        }
+
+        if ( $redirect && 410 === (int) $redirect->redirect_type ) {
+            // 1.6.4: a retired address answers 410 Gone, with the theme's 404 page.
+            $wpdb->query( $wpdb->prepare( 'UPDATE %i SET hits = hits + 1 WHERE id = %d', $table, $redirect->id ) );
+            global $wp_query;
+            if ( $wp_query ) {
+                $wp_query->set_404();
+            }
+            status_header( 410 );
+            nocache_headers();
+            $template = get_404_template();
+            if ( $template ) {
+                include $template;
+            } else {
+                echo 'Gone';
+            }
+            exit;
         }
 
         if ( $redirect ) {
@@ -246,6 +271,7 @@ class MSH_SEO_Redirects {
             // block exists to prevent, reintroduced through the side door.
             if ( '' !== $query
                 && ( $redirect->source_url === $path
+                    || ( '' !== $alt && $redirect->source_url === $alt )
                     || ( '' !== $relative && $redirect->source_url === $relative ) )
                 && false === strpos( $target, '?' ) ) {
                 $target .= '?' . $query;
@@ -330,6 +356,9 @@ class MSH_SEO_Redirects {
                     ), array( '%s', '%s', '%d' ) );
                     if ( class_exists( 'MSH_SEO_Indexing' ) ) {
                         MSH_SEO_Indexing::queue_removed_urls( array( $source ) );
+                    }
+                    if ( class_exists( 'MSH_SEO_Events' ) ) {
+                        MSH_SEO_Events::emit( 'redirect.created_by_person', array( 'from' => $source, 'to' => $target, 'code' => $type ) );
                     }
                     echo '<div class="notice notice-success"><p>Redirect saved.</p></div>';
                 }
