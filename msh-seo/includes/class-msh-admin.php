@@ -425,6 +425,14 @@ class MSH_SEO_Admin {
                         </span>
                     </div>
                 <?php endif; ?>
+                <p class="msh-signing">
+                    <?php if ( MSH_SEO_Signing::is_acked() ) : ?>
+                        <?php esc_html_e( 'Signed connection: on.', 'msh-seo' ); ?>
+                    <?php else : ?>
+                        <?php esc_html_e( 'Signed connection: waiting for MSH to confirm (checked hourly).', 'msh-seo' ); ?>
+                    <?php endif; ?>
+                    <a href="<?php echo esc_url( MSH_SEO_Signing::rotate_url() ); ?>"><?php esc_html_e( 'Rotate signing secret', 'msh-seo' ); ?></a>
+                </p>
                 <p>
                     <button type="button" class="button" id="msh-disconnect-btn">
                         <?php esc_html_e( 'Disconnect', 'msh-seo' ); ?>

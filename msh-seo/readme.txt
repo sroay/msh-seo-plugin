@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.12
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,11 @@ Terms of Service: https://marketingsohigh.com/terms
 Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
+
+= 1.6.0 =
+* Signed connection: the site shares a random signing secret with MSH once, and MSH signs every request to the new msh-seo/v2 routes (timestamp, single-use nonce, HMAC-SHA256). Rotate it from Settings.
+* New signed health route for MSH (version, conflicts, IndexNow, cron, page cache).
+* The stored API key and the signing secret are encrypted with a fresh random IV on every write (AES-256-GCM); keys saved by older versions are re-saved on first read.
 
 = 1.5.12 =
 * New: on a site connected to MSH, a small tracking script from MSH loads on every front-end page (not for logged-in users, and not for visitors who send Do Not Track or Global Privacy Control). It remembers the first source of each visitor in a first-party cookie, counts page views where nothing else does, and counts views and clicks on this plugin's call-to-action boxes, so the MSH funnel report can show which articles bring signups. Nothing personal is stored. Switch it off in MSH SEO > Settings > Visitor attribution, or with the `msh_seo_attr_enabled` option.

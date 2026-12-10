@@ -76,10 +76,10 @@ class MSH_SEO_API {
         // (which store the canonical URL) and wp_url as the REST API target.
         // Short timeout: the self-healing re-verify inside MSH_SEO_Auth::is_connected()
         // can run during page renders, so this must never hang a request.
-        return self::request( '/verify', array(
+        return self::request( '/verify', array_merge( array(
             'site_url' => get_home_url(),
             'wp_url'   => get_site_url(),
-        ), 8 );
+        ), MSH_SEO_Signing::verify_fields() ), 8 );
     }
 
     /**
