@@ -435,6 +435,11 @@ class MSH_SEO_Meta_Tags {
      * @return string
      */
     private static function get_canonical_url( $post ) {
+        // 1.6.2: MSH may point a page's canonical elsewhere (msh-seo/v2/content seo.canonical).
+        $set = (string) get_post_meta( $post->ID, '_msh_seo_canonical', true );
+        if ( '' !== $set && preg_match( '#^https?://#', $set ) ) {
+            return $set;
+        }
         return get_permalink( $post );
     }
 
@@ -445,13 +450,10 @@ class MSH_SEO_Meta_Tags {
      * @return string
      */
     private static function get_robots_tag( $post ) {
-        $noindex = get_post_meta( $post->ID, '_msh_seo_noindex', true );
+        $noindex  = get_post_meta( $post->ID, '_msh_seo_noindex', true );
+        $nofollow = get_post_meta( $post->ID, '_msh_seo_nofollow', true );
 
-        if ( $noindex ) {
-            return 'noindex, follow';
-        }
-
-        return 'index, follow';
+        return ( $noindex ? 'noindex' : 'index' ) . ', ' . ( $nofollow ? 'nofollow' : 'follow' );
     }
 
     /**
@@ -472,7 +474,8 @@ class MSH_SEO_Meta_Tags {
         printf( '<meta property="og:site_name" content="%s" />' . "\n", esc_attr( get_bloginfo( 'name' ) ) );
         printf( '<meta property="og:locale" content="%s" />' . "\n", esc_attr( get_locale() ) );
 
-        $image = get_the_post_thumbnail_url( $post, 'large' );
+        $og_set = (string) get_post_meta( $post->ID, '_msh_seo_og_image', true );
+        $image  = 0 === strpos( $og_set, 'https://' ) ? $og_set : get_the_post_thumbnail_url( $post, 'large' );
         if ( $image ) {
             printf( '<meta property="og:image" content="%s" />' . "\n", esc_url( $image ) );
             // Get image dimensions for proper social preview

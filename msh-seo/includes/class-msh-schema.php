@@ -68,6 +68,16 @@ class MSH_SEO_Schema {
                 foreach ( $schemas as $schema ) {
                     $graph[] = $schema;
                 }
+                // 1.6.2: JSON-LD MSH sent with the page (msh-seo/v2/content seo.schema),
+                // e.g. Service with areaServed. Validated on write; plain data only.
+                $extra = json_decode( (string) get_post_meta( $post->ID, '_msh_seo_schema_json', true ), true );
+                if ( is_array( $extra ) ) {
+                    foreach ( $extra as $node ) {
+                        if ( is_array( $node ) && isset( $node['@type'] ) ) {
+                            $graph[] = $node;
+                        }
+                    }
+                }
             }
         }
 
