@@ -154,7 +154,7 @@ class MSH_SEO_Post_CTA {
 			self::$styled = true;
 			$style = '<style>.msh-pcta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;margin:1.6em 0;padding:14px 18px;background:#f6f7f9;border:1px solid #e3e6ea;border-left:4px solid #111;border-radius:8px;font-size:1rem;line-height:1.45;box-sizing:border-box}.msh-pcta__t{margin:0!important;flex:1 1 260px;color:#222}.msh-pcta__b{flex:0 0 auto;background:#111;color:#fff!important;padding:10px 18px;border-radius:6px;text-decoration:none!important;font-weight:600;white-space:nowrap}.msh-pcta__b:hover{opacity:.88}@media(max-width:520px){.msh-pcta__b{width:100%;text-align:center;box-sizing:border-box;white-space:normal}}</style>';
 		}
-		return $style . '<aside class="msh-pcta" data-msh-cta="' . esc_attr( $where ) . '"><p class="msh-pcta__t">' . esc_html( $copy ) . '</p><a class="msh-pcta__b" href="' . esc_url( $link ) . '">' . esc_html( $label ) . '</a></aside>';
+		return $style . '<aside class="msh-pcta" data-msh-cta="' . esc_attr( $where ) . '"><p class="msh-pcta__t">' . esc_html( $copy ) . '</p><a class="msh-pcta__b" data-tbs-cta="post-' . esc_attr( $where ) . '" href="' . esc_url( $link ) . '">' . esc_html( $label ) . '</a></aside>';
 	}
 }
 

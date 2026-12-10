@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.11
+Stable tag: 1.5.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,11 @@ Terms of Service: https://marketingsohigh.com/terms
 Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
+
+= 1.5.12 =
+* New: on a site connected to MSH, a small tracking script from MSH loads on every front-end page (not for logged-in users, and not for visitors who send Do Not Track or Global Privacy Control). It remembers the first source of each visitor in a first-party cookie, counts page views where nothing else does, and counts views and clicks on this plugin's call-to-action boxes, so the MSH funnel report can show which articles bring signups. Nothing personal is stored. Switch it off in MSH SEO > Settings > Visitor attribution, or with the `msh_seo_attr_enabled` option.
+* New: option `msh_seo_attr_signup_hosts`: hosts of your own signup page; links to them carry the visitor's first source.
+* The site is named by a key MSH sends in the daily check-in; until it arrives the script still sets the cookie but no events are counted.
 
 = 1.5.11 =
 * New: when a person edits a post's SEO title or description in WordPress, the plugin notes it and the daily check-in tells MSH, which then leaves that title and description alone for 30 days instead of rewriting them.
