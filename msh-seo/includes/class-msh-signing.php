@@ -32,6 +32,26 @@ class MSH_SEO_Signing {
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
 		add_action( 'admin_post_msh_seo_rotate_signing', array( __CLASS__, 'handle_rotate' ) );
+		add_filter( 'rest_post_dispatch', array( __CLASS__, 'no_store' ), 10, 3 );
+	}
+
+	/** Is this a msh-seo/v2 request? */
+	private static function is_v2( $request ) {
+		return $request instanceof WP_REST_Request && 0 === strpos( $request->get_route(), '/msh-seo/v2/' );
+	}
+
+	/**
+	 * Signed answers must never be cached: a page cache (LiteSpeed caches REST
+	 * GETs) would hand a signed answer to an unsigned caller and make every
+	 * replay succeed. no-store on every v2 response, signed or refused.
+	 */
+	public static function no_store( $response, $server, $request ) {
+		if ( self::is_v2( $request ) && $response instanceof WP_HTTP_Response ) {
+			$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, private' );
+			$response->header( 'X-LiteSpeed-Cache-Control', 'no-cache' );
+			$response->header( 'CDN-Cache-Control', 'no-store' );
+		}
+		return $response;
 	}
 
 	/** base64url without padding. */
@@ -114,6 +134,11 @@ class MSH_SEO_Signing {
 	 * @return true|WP_Error
 	 */
 	public static function verify_request( $request ) {
+		// Tell page-cache plugins before anything is answered (LiteSpeed reads this action).
+		do_action( 'litespeed_control_set_nocache', 'msh-seo signed route' );
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
 		$ts    = (string) $request->get_header( 'x_msh_timestamp' );
 		$nonce = (string) $request->get_header( 'x_msh_nonce' );
 		$sig   = strtolower( (string) $request->get_header( 'x_msh_signature' ) );

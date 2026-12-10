@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,9 @@ Terms of Service: https://marketingsohigh.com/terms
 Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
+
+= 1.6.1 =
+* Signed MSH routes are never cached: no-store headers on every msh-seo/v2 answer, and page-cache plugins (LiteSpeed and others honouring DONOTCACHEPAGE) are told not to keep them.
 
 = 1.6.0 =
 * Signed connection: the site shares a random signing secret with MSH once, and MSH signs every request to the new msh-seo/v2 routes (timestamp, single-use nonce, HMAC-SHA256). Rotate it from Settings.
