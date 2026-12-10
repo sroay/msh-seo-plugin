@@ -100,6 +100,10 @@ class MSH_SEO_Hand_Edit {
 			return;
 		}
 		update_post_meta( $post_id, self::META, gmdate( 'Y-m-d\TH:i:s\Z' ) );
+		// 1.6.4: tell MSH now rather than at the next daily beacon (coalesced per post, sent at shutdown).
+		if ( class_exists( 'MSH_SEO_Events' ) ) {
+			MSH_SEO_Events::note_hand_edit( $post_id, '_msh_seo_title' === $meta_key ? 'title' : 'description' );
+		}
 	}
 
 	/**

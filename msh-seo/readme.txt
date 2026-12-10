@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.3
+Stable tag: 1.6.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,12 @@ Terms of Service: https://marketingsohigh.com/terms
 Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
+
+= 1.6.4 =
+* MSH can add, change and list redirects at once through a signed route (msh-seo/v2/redirects). Rules are checked (same-site address, no loops) and chains are kept to one hop: if A goes to B and B goes to C, A goes to C. 410 Gone rules are supported. The daily check-in never removes these rules.
+* MSH can take a page down through a signed route: back to draft, to the trash, or to the trash with a 301 to another page and an IndexNow notice for the old address.
+* The plugin now tells MSH, signed and within seconds, when a person edits an MSH article (title, description, text or address), trashes or deletes one, or adds a redirect in the WordPress admin, so MSH stops rewriting what a person just changed. Events carry ids and addresses only, never comments or e-mail addresses, and are retried by the daily check-in if MSH could not be reached.
+* A redirect saved for /page/ now also answers /page, and the other way round.
 
 = 1.6.3 =
 * New "Locations" post type (msh_location) for city and area pages MSH writes through the signed content route. Address slug is /locations/ by default; change it with the msh_seo_location_slug option or filter.

@@ -32,6 +32,11 @@ class MSH_SEO_Content {
 			'callback'            => array( __CLASS__, 'rest_upsert' ),
 			'permission_callback' => array( 'MSH_SEO_Signing', 'verify_request' ),
 		) );
+		register_rest_route( 'msh-seo/v2', '/content/(?P<id>[^/]{1,64})', array(
+			'methods'             => 'DELETE',
+			'callback'            => array( __CLASS__, 'rest_delete' ),
+			'permission_callback' => array( 'MSH_SEO_Signing', 'verify_request' ),
+		) );
 	}
 
 	private static function err( $code, $msg, $status = 400 ) {
@@ -329,5 +334,115 @@ class MSH_SEO_Content {
 			'content_hash'      => $hash,
 			'action'            => $post_id ? 'updated' : 'created',
 		) );
+	}
+
+	/** Find the post for an MSH id in any status, trash included. */
+	private static function find_any_status( $msh_id ) {
+		$q = get_posts( array(
+			'post_type'        => 'any',
+			'post_status'      => array( 'publish', 'draft', 'pending', 'private', 'future', 'trash' ),
+			'meta_key'         => self::META_ID,
+			'meta_value'       => $msh_id,
+			'posts_per_page'   => 1,
+			'fields'           => 'ids',
+			'no_found_rows'    => true,
+			'suppress_filters' => true,
+		) );
+		return $q ? (int) $q[0] : 0;
+	}
+
+	/**
+	 * DELETE msh-seo/v2/content/{id} (1.6.4). {id} is the MSH content id.
+	 *
+	 * Body or query: mode = draft | trash | redirect. redirect also needs target; it writes the 301 from the post's
+	 * permalink path to target, trashes the post and announces the old URL to IndexNow, in that order, so the address
+	 * never answers 404 in between. Idempotent: an unknown id is 404, a post already in the requested state is 200 with
+	 * already:true.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function rest_delete( $request ) {
+		$msh_id = sanitize_text_field( (string) $request['id'] );
+		$p      = $request->get_json_params();
+		$p      = is_array( $p ) ? $p : array();
+		// Only the signed JSON body counts: the signature does not cover the query string.
+		$mode   = (string) ( $p['mode'] ?? '' );
+		$target = (string) ( $p['target'] ?? '' );
+		if ( ! in_array( $mode, array( 'draft', 'trash', 'redirect' ), true ) ) {
+			return self::err( 'msh_bad_mode', 'mode must be draft, trash or redirect.' );
+		}
+		if ( 'redirect' === $mode ) {
+			list( , , $terr ) = MSH_SEO_Redirect_Rules::clean_to( $target, (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+			if ( $terr ) {
+				return self::err( 'msh_bad_target', 'redirect mode needs a valid target (' . $terr . ').' );
+			}
+		}
+		$post_id = '' === $msh_id ? 0 : self::find_any_status( $msh_id );
+		if ( ! $post_id ) {
+			return new WP_REST_Response( array( 'code' => 'msh_unknown_id', 'message' => 'No post carries that MSH content id.', 'data' => array( 'status' => 404 ) ), 404 );
+		}
+		$post   = get_post( $post_id );
+		$status = $post->post_status;
+
+		if ( 'draft' === $mode ) {
+			if ( 'draft' === $status ) {
+				return rest_ensure_response( array( 'post_id' => $post_id, 'mode' => 'draft', 'already' => true, 'status' => 'draft' ) );
+			}
+			if ( 'trash' === $status ) {
+				return self::err( 'msh_trashed', 'The post is in the trash; it cannot be moved to draft here.', 409 );
+			}
+			$old_url = get_permalink( $post );
+			MSH_SEO_Hand_Edit::machine( function () use ( $post_id ) {
+				wp_update_post( array( 'ID' => $post_id, 'post_status' => 'draft' ) );
+			} );
+			return rest_ensure_response( array( 'post_id' => $post_id, 'mode' => 'draft', 'already' => false, 'status' => 'draft', 'old_url' => $old_url ) );
+		}
+
+		// The address the post had while live.
+		$live              = clone $post;
+		$live->post_status = 'publish';
+		if ( 'trash' === $status ) {
+			$desired        = get_post_meta( $post_id, '_wp_desired_post_slug', true );
+			$live->post_name = $desired ? $desired : preg_replace( '/__trashed(?:-\d+)?$/', '', (string) $post->post_name );
+		}
+		$old_url = get_permalink( $live );
+		$path    = (string) wp_parse_url( $old_url, PHP_URL_PATH );
+
+		$redirect = null;
+		if ( 'redirect' === $mode ) {
+			if ( '' === $path || '/' === $path ) {
+				return self::err( 'msh_no_path', 'This post is the site root and cannot be redirected away.', 409 );
+			}
+			$redirect = MSH_SEO_Redirect_API::apply( array( array( 'from' => $path, 'to' => $target, 'code' => 301 ) ) );
+			if ( is_wp_error( $redirect ) ) {
+				return $redirect;
+			}
+			if ( ! empty( $redirect['rejections'] ) ) {
+				return self::err( 'msh_redirect_rejected', 'Redirect refused: ' . $redirect['rejections'][0]['reason'] . '. The post was not changed.', 422 );
+			}
+		}
+
+		$already = ( 'trash' === $status );
+		if ( ! $already ) {
+			MSH_SEO_Hand_Edit::machine( function () use ( $post_id ) {
+				wp_trash_post( $post_id );
+			} );
+			$after = get_post_status( $post_id );
+			if ( false !== $after && 'trash' !== $after ) { // false: EMPTY_TRASH_DAYS is 0 and WordPress deleted it outright.
+				return self::err( 'msh_trash_failed', 'WordPress did not trash the post.', 500 );
+			}
+		}
+		$out = array(
+			'post_id' => $post_id,
+			'mode'    => $mode,
+			'already' => $already && ( 'redirect' !== $mode || ( $redirect && 0 === (int) $redirect['applied'] ) ),
+			'status'  => 'trash',
+			'old_url' => $old_url,
+		);
+		if ( 'redirect' === $mode ) {
+			$out['redirect'] = array( 'from' => $path, 'to' => $target, 'code' => 301 );
+		}
+		return rest_ensure_response( $out );
 	}
 }
