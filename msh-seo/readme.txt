@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.2
+Stable tag: 1.6.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,12 @@ Terms of Service: https://marketingsohigh.com/terms
 Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
+
+= 1.6.3 =
+* New "Locations" post type (msh_location) for city and area pages MSH writes through the signed content route. Address slug is /locations/ by default; change it with the msh_seo_location_slug option or filter.
+* "Where we work" hub: the archive lists every published location by title, with its own title, description and canonical.
+* Location pages print the JSON-LD MSH sent once (Service, areaServed, breadcrumbs, FAQ) instead of also adding the default article and breadcrumb markup.
+* New sitemap-locations.xml with accurate lastmod, listed in the sitemap index once a location is published. Locations are announced to IndexNow like posts, and the breadcrumb trail reads Home > Where we work > City.
 
 = 1.6.2 =
 * MSH can write pages and any public post type through one signed route (msh-seo/v2/content): parent, template, categories and tags (created when missing), featured image, and an SEO block with title, description, canonical, robots (index/follow), OG image and extra JSON-LD.

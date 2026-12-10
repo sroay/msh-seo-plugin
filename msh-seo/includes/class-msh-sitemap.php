@@ -73,6 +73,7 @@ class MSH_SEO_Sitemap {
             'wp-sitemap.xml'         => 'render_index',
             'sitemap-posts.xml'      => 'render_posts',
             'sitemap-pages.xml'      => 'render_pages',
+            'sitemap-locations.xml'  => 'render_locations',
             'sitemap-categories.xml' => 'render_categories',
             'sitemap-tags.xml'       => 'render_tags',
         );
@@ -105,6 +106,7 @@ class MSH_SEO_Sitemap {
         add_rewrite_rule( 'sitemap_index\.xml$', 'index.php?msh_seo_sitemap=index', 'top' );
         add_rewrite_rule( 'sitemap-posts\.xml$', 'index.php?msh_seo_sitemap=posts', 'top' );
         add_rewrite_rule( 'sitemap-pages\.xml$', 'index.php?msh_seo_sitemap=pages', 'top' );
+        add_rewrite_rule( 'sitemap-locations\.xml$', 'index.php?msh_seo_sitemap=locations', 'top' );
         add_rewrite_rule( 'sitemap-categories\.xml$', 'index.php?msh_seo_sitemap=categories', 'top' );
         add_rewrite_rule( 'sitemap-tags\.xml$', 'index.php?msh_seo_sitemap=tags', 'top' );
 
@@ -143,6 +145,9 @@ class MSH_SEO_Sitemap {
             case 'pages':
                 self::render_pages();
                 break;
+            case 'locations':
+                self::render_locations();
+                break;
             case 'categories':
                 self::render_categories();
                 break;
@@ -174,6 +179,11 @@ class MSH_SEO_Sitemap {
             'sitemap-posts.xml',
             'sitemap-pages.xml',
         );
+
+        // Only when there is a published location to list.
+        if ( MSH_SEO_Locations::has_published() ) {
+            $sitemaps[] = 'sitemap-locations.xml';
+        }
 
         // Include categories sub-sitemap only if archives are not globally noindexed.
         if ( ! get_option( 'msh_seo_noindex_archives', false ) ) {
@@ -250,6 +260,48 @@ class MSH_SEO_Sitemap {
     }
 
     /**
+     * Render the locations sub-sitemap: the "Where we work" hub, then every
+     * published msh_location that is not set to noindex. The posts and pages
+     * sitemaps select their own post type only, so nothing is listed twice.
+     *
+     * @return void
+     */
+    private static function render_locations() {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $locations = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT p.ID, p.post_modified_gmt
+                 FROM {$wpdb->posts} AS p
+                 LEFT JOIN {$wpdb->postmeta} AS pm ON p.ID = pm.post_id AND pm.meta_key = '_msh_seo_noindex'
+                 WHERE p.post_type = %s
+                   AND p.post_status = 'publish'
+                   AND ( pm.meta_value IS NULL OR pm.meta_value != %s )
+                 ORDER BY p.post_modified_gmt DESC
+                 LIMIT %d",
+                MSH_SEO_Locations::POST_TYPE,
+                '1',
+                self::MAX_URLS
+            )
+        );
+
+        $lead = array();
+        $hub  = MSH_SEO_Locations::hub_url();
+        if ( $hub && $locations ) {
+            // The hub changes whenever a location does: newest row first.
+            $lead[] = array(
+                'loc'          => $hub,
+                'lastmod'      => $locations[0]->post_modified_gmt,
+                'changefreq'   => 'weekly',
+                'priority'     => 0.7,
+            );
+        }
+
+        self::render_urlset( $locations, false, $lead );
+    }
+
+    /**
      * Render the categories sub-sitemap.
      *
      * @return void
@@ -319,16 +371,27 @@ class MSH_SEO_Sitemap {
     /**
      * Render a <urlset> from an array of post rows (must have ->ID and ->post_modified_gmt).
      *
-     * @param array $posts Array of database row objects.
+     * @param array $posts     Array of database row objects.
+     * @param bool  $with_home Whether to lead with the homepage (the posts and pages sitemaps do).
+     * @param array $lead      Extra leading entries: loc, lastmod (GMT datetime), changefreq, priority.
      * @return void
      */
-    private static function render_urlset( $posts ) {
+    private static function render_urlset( $posts, $with_home = true, $lead = array() ) {
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
 
+        foreach ( $lead as $entry ) {
+            echo '  <url>' . "\n";
+            echo '    <loc>' . esc_url( $entry['loc'] ) . '</loc>' . "\n";
+            echo '    <lastmod>' . esc_html( gmdate( 'c', strtotime( $entry['lastmod'] . ' UTC' ) ) ) . '</lastmod>' . "\n";
+            echo '    <changefreq>' . esc_html( $entry['changefreq'] ) . '</changefreq>' . "\n";
+            echo '    <priority>' . esc_html( number_format( $entry['priority'], 1 ) ) . '</priority>' . "\n";
+            echo '  </url>' . "\n";
+        }
+
         // Add homepage as the first entry if rendering posts.
         $front_page_id = (int) get_option( 'page_on_front' );
-        if ( ! $front_page_id || 'page' !== get_option( 'show_on_front' ) ) {
+        if ( $with_home && ( ! $front_page_id || 'page' !== get_option( 'show_on_front' ) ) ) {
             echo '  <url>' . "\n";
             echo '    <loc>' . esc_url( home_url( '/' ) ) . '</loc>' . "\n";
             echo '    <changefreq>daily</changefreq>' . "\n";
