@@ -196,6 +196,11 @@ class MSH_SEO_Admin {
             'default'           => true,
             'sanitize_callback' => 'rest_sanitize_boolean',
         ) );
+        register_setting( 'msh_seo_settings', MSH_SEO_Attribution::OPTION, array(
+            'type'              => 'boolean',
+            'default'           => true,
+            'sanitize_callback' => 'rest_sanitize_boolean',
+        ) );
         register_setting( 'msh_seo_settings', 'msh_seo_social_profiles', array(
             'type'              => 'string',
             'default'           => '',
@@ -228,6 +233,18 @@ class MSH_SEO_Admin {
             array(
                 'name'        => 'msh_seo_cta_enabled',
                 'description' => __( 'Automatically add an intent-personalized call-to-action to the end of every post. <strong style="color:#16a34a;">Recommended: ON</strong> — The CTA adapts its message to each visitor and feeds conversion data back to MSH. Place it manually anywhere with the <code>[msh_seo_cta]</code> shortcode.', 'msh-seo' ),
+            )
+        );
+
+        add_settings_field(
+            MSH_SEO_Attribution::OPTION,
+            __( 'Visitor attribution', 'msh-seo' ),
+            array( __CLASS__, 'render_checkbox_field' ),
+            'msh-seo',
+            'msh_seo_features',
+            array(
+                'name'        => MSH_SEO_Attribution::OPTION,
+                'description' => __( 'Load MSH\'s small tracking script on every page (connected sites only). It remembers where each visitor first came from in a first-party cookie, counts views and clicks on the call-to-action boxes, and feeds the funnel report in MSH (impressions, visits, CTA clicks, signups). No IP address or personal data is stored, and visitors who send Do Not Track are not counted. <strong style="color:#16a34a;">Recommended: ON</strong>', 'msh-seo' ),
             )
         );
 

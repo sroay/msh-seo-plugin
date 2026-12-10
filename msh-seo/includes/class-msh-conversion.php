@@ -96,7 +96,7 @@ class MSH_SEO_Conversion {
             <div class="msh-cta__inner">
                 <h3 class="msh-cta__headline"><?php echo esc_html( $headline ); ?></h3>
                 <p class="msh-cta__body"><?php echo esc_html( $body ); ?></p>
-                <a class="msh-cta__btn" href="<?php echo esc_url( $url ); ?>" rel="nofollow noopener" data-msh-cta-btn><?php echo esc_html( $label ); ?></a>
+                <a class="msh-cta__btn" href="<?php echo esc_url( $url ); ?>" rel="nofollow noopener" data-msh-cta-btn data-tbs-cta="intent-cta"><?php echo esc_html( $label ); ?></a>
             </div>
         </div>
         <?php

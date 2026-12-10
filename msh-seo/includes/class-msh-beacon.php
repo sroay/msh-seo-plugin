@@ -774,6 +774,11 @@ class MSH_SEO_Beacon {
 			MSH_SEO_Tracking::absorb( $body['analytics'] );
 		}
 
+		// The tracking key for the attribution script (1.5.12).
+		if ( isset( $body['attribution'] ) && is_array( $body['attribution'] ) ) {
+			MSH_SEO_Attribution::absorb( $body['attribution'] );
+		}
+
 		// Apply the repairs MSH worked out from the report we just sent. The
 		// round trip is the whole design: it needs no inbound connectivity, and
 		// tomorrow's report re-measures the same 404s, so a repair that did not
