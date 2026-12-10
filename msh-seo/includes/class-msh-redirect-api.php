@@ -66,7 +66,7 @@ class MSH_SEO_Redirect_API {
 	}
 
 	/**
-	 * Write one rule. Returns 'created', 'updated', 'unchanged' or false.
+	 * Write one rule. Returns 'created', 'updated', 'unchanged', 'kept_manual' or false.
 	 *
 	 * A row stored with the other trailing-slash form of the same path is updated in place.
 	 */
@@ -81,6 +81,10 @@ class MSH_SEO_Redirect_API {
 			$from
 		) );
 		if ( $row ) {
+			// Safe default: a rule a person wrote is never overwritten by MSH; it is reported instead.
+			if ( 0 !== strpos( (string) $row->note, 'msh-' ) ) {
+				return 'kept_manual';
+			}
 			if ( $row->target_url === $to && (int) $row->redirect_type === (int) $code && 0 === strpos( (string) $row->note, 'msh-' ) ) {
 				return 'unchanged';
 			}
@@ -114,6 +118,10 @@ class MSH_SEO_Redirect_API {
 			if ( false === $r ) {
 				++$counts['failed'];
 				$plan['rejected'][] = array( 'from' => $u['from'], 'reason' => 'db_error' );
+				continue;
+			}
+			if ( 'kept_manual' === $r ) {
+				$plan['rejected'][] = array( 'from' => $u['from'], 'reason' => 'manual_rule_exists' );
 				continue;
 			}
 			++$counts[ $r ];

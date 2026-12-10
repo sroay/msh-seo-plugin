@@ -208,11 +208,12 @@ class MSH_SEO_Redirects {
         // the third slot is inert on a root install.
         // 1.6.4: a rule stored with the other trailing-slash form of the path
         // (MSH writes the permalink, /blog/post/, visitors often ask for
-        // /blog/post) matches too, after the exact forms. '' never matches.
+        // /blog/post) matches too, after the exact forms, for MSH's own
+        // immediate rules only; rules a person wrote keep exact matching.
         $alt = class_exists( 'MSH_SEO_Redirect_Rules' ) ? MSH_SEO_Redirect_Rules::alt_slash( $path ) : '';
         $redirect = $wpdb->get_row( $wpdb->prepare(
             'SELECT id, source_url, target_url, redirect_type, note FROM %i
-              WHERE source_url IN ( %s, %s, %s, %s )
+              WHERE ( source_url IN ( %s, %s, %s ) OR ( source_url = %s AND note = %s ) )
            ORDER BY CASE
                       WHEN source_url = %s THEN 0
                       WHEN source_url = %s THEN 1
@@ -225,6 +226,7 @@ class MSH_SEO_Redirects {
             $path,
             '' !== $relative ? $relative : '\0no-match',
             '' !== $alt && $alt !== $path ? $alt : '\0no-match',
+            'msh-immediate',
             $request,
             $path,
             '' !== $alt && $alt !== $path ? $alt : '\0no-match'

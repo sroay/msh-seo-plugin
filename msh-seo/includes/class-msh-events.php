@@ -253,8 +253,10 @@ class MSH_SEO_Events {
 		if ( ! $fields ) {
 			return;
 		}
-		// Same effect as a hand-edited SEO title: MSH holds its rewrites back for this post.
-		update_post_meta( $post_id, MSH_SEO_Hand_Edit::META, gmdate( 'Y-m-d\TH:i:s\Z' ) );
+		// Only a changed post title locks MSH's title rewrites; body and slug edits are reported, not locked.
+		if ( in_array( 'post_title', $fields, true ) ) {
+			update_post_meta( $post_id, MSH_SEO_Hand_Edit::META, gmdate( 'Y-m-d\TH:i:s\Z' ) );
+		}
 		foreach ( $fields as $f ) {
 			self::note_hand_edit( $post_id, $f );
 		}
