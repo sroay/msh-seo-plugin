@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.1
+Stable tag: 1.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -179,6 +179,10 @@ Terms of Service: https://marketingsohigh.com/terms
 Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
+
+= 1.6.2 =
+* MSH can write pages and any public post type through one signed route (msh-seo/v2/content): parent, template, categories and tags (created when missing), featured image, and an SEO block with title, description, canonical, robots (index/follow), OG image and extra JSON-LD.
+* Per-page canonical, nofollow and OG image are printed in the head; extra JSON-LD joins the page's schema graph.
 
 = 1.6.1 =
 * Signed MSH routes are never cached: no-store headers on every msh-seo/v2 answer, and page-cache plugins (LiteSpeed and others honouring DONOTCACHEPAGE) are told not to keep them.

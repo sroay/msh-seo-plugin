@@ -3,7 +3,7 @@
  * Plugin Name: MSH SEO
  * Plugin URI: https://github.com/sroay/msh-seo-plugin
  * Description: Free SEO tools for WordPress with AI-powered content optimization. Connects to Marketing So High for advanced AI features.
- * Version: 1.6.1
+ * Version: 1.6.2
  * Author: Techno Believe Solutions
  * Author URI: https://technobelieve.com
  * License: GPLv2 or later
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'MSH_SEO_VERSION', '1.6.1' );
+define( 'MSH_SEO_VERSION', '1.6.2' );
 define( 'MSH_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MSH_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -45,6 +45,7 @@ function msh_seo_app_url( $path, $campaign ) {
 require_once MSH_SEO_DIR . 'includes/class-msh-upgrade.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-auth.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-signing.php';
+require_once MSH_SEO_DIR . 'includes/class-msh-content.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-api.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-admin.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-seo-analysis.php';
@@ -398,6 +399,7 @@ MSH_SEO_Analytics::init();
 MSH_SEO_Hand_Edit::init();
 MSH_SEO_Beacon::init();
 MSH_SEO_Signing::init();
+MSH_SEO_Content::init();
 
 // Google Analytics tag delivered by the MSH dashboard (direct push, /verify
 // reply, or beacon reply). Outside the SEO-plugin conflict gate on purpose:
