@@ -16,10 +16,13 @@ class MSH_SEO_Auth {
     const TRANSIENT_VERIFY  = 'msh_seo_verified';
     const CIPHER            = 'aes-256-cbc';
 
+    const GCM_PREFIX        = 'gcm1:';
+
     /**
-     * Derive a fixed IV from AUTH_SALT.
+     * Legacy (before 1.6.0): a fixed IV derived from AUTH_SALT. Read-only now;
+     * a value in this form is re-saved in the GCM form on first read.
      */
-    private static function get_iv() {
+    private static function legacy_iv() {
         $iv_length = openssl_cipher_iv_length( self::CIPHER );
         $salt      = defined( 'AUTH_SALT' ) ? AUTH_SALT : 'msh-seo-default-salt';
         return substr( hash( 'sha256', $salt, true ), 0, $iv_length );
@@ -30,6 +33,48 @@ class MSH_SEO_Auth {
      */
     private static function get_encryption_key() {
         return defined( 'AUTH_KEY' ) ? AUTH_KEY : 'msh-seo-default-key';
+    }
+
+    /**
+     * Encrypt a secret for wp_options: AES-256-GCM, a fresh random 12-byte IV
+     * per write. Stored as "gcm1:" + base64(iv | tag | ciphertext).
+     *
+     * @param string $plain Plaintext.
+     * @return string|false
+     */
+    public static function encrypt( $plain ) {
+        $key = hash( 'sha256', self::get_encryption_key(), true );
+        $iv  = random_bytes( 12 );
+        $tag = '';
+        $ct  = openssl_encrypt( (string) $plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16 );
+        if ( false === $ct ) {
+            return false;
+        }
+        return self::GCM_PREFIX . base64_encode( $iv . $tag . $ct );
+    }
+
+    /**
+     * Decrypt a value from encrypt(), or a legacy fixed-IV CBC value.
+     *
+     * @param string $stored Stored value.
+     * @return string|false
+     */
+    public static function decrypt( $stored ) {
+        $stored = (string) $stored;
+        if ( '' === $stored ) {
+            return false;
+        }
+        if ( 0 === strpos( $stored, self::GCM_PREFIX ) ) {
+            $raw = base64_decode( substr( $stored, strlen( self::GCM_PREFIX ) ), true );
+            if ( false === $raw || strlen( $raw ) < 29 ) {
+                return false;
+            }
+            $key   = hash( 'sha256', self::get_encryption_key(), true );
+            $plain = openssl_decrypt( substr( $raw, 28 ), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr( $raw, 0, 12 ), substr( $raw, 12, 16 ) );
+            return false === $plain ? false : $plain;
+        }
+        $plain = openssl_decrypt( $stored, self::CIPHER, self::get_encryption_key(), 0, self::legacy_iv() );
+        return $plain ?: false;
     }
 
     /**
@@ -45,14 +90,7 @@ class MSH_SEO_Auth {
             return false;
         }
 
-        $encrypted = openssl_encrypt(
-            $raw_key,
-            self::CIPHER,
-            self::get_encryption_key(),
-            0,
-            self::get_iv()
-        );
-
+        $encrypted = self::encrypt( $raw_key );
         if ( false === $encrypted ) {
             return false;
         }
@@ -61,7 +99,8 @@ class MSH_SEO_Auth {
     }
 
     /**
-     * Decrypt and return the API key.
+     * Decrypt and return the API key. A key still in the pre-1.6.0 fixed-IV
+     * form is re-saved with a random IV.
      *
      * @return string|false
      */
@@ -72,13 +111,13 @@ class MSH_SEO_Auth {
             return false;
         }
 
-        $decrypted = openssl_decrypt(
-            $encrypted,
-            self::CIPHER,
-            self::get_encryption_key(),
-            0,
-            self::get_iv()
-        );
+        $decrypted = self::decrypt( $encrypted );
+        if ( $decrypted && 0 !== strpos( $encrypted, self::GCM_PREFIX ) ) {
+            $again = self::encrypt( $decrypted );
+            if ( false !== $again ) {
+                update_option( self::OPTION_KEY, $again );
+            }
+        }
 
         return $decrypted ?: false;
     }
@@ -91,6 +130,8 @@ class MSH_SEO_Auth {
     public static function delete_key() {
         delete_option( self::OPTION_KEY );
         delete_option( self::OPTION_CONNECTION );
+        delete_option( 'msh_seo_signing_secret' );
+        delete_option( 'msh_seo_signing_acked' );
         delete_transient( self::TRANSIENT_VERIFY );
 
         global $wpdb;
@@ -155,6 +196,9 @@ class MSH_SEO_Auth {
 
         set_transient( self::TRANSIENT_VERIFY, true, HOUR_IN_SECONDS );
         update_option( self::OPTION_CONNECTION, $result );
+
+        // 1.6.0: MSH confirms it holds this site's signing secret.
+        MSH_SEO_Signing::absorb( $result );
 
         // One-click GSC onboarding: the dashboard may include the Google site
         // verification token in the verify response — store it so the meta
