@@ -271,6 +271,8 @@ class MSH_SEO_Beacon {
 			'existing_rules' => self::existing_rules(),
 			'verified_paths' => self::verified_paths(),
 			'published_checks' => self::published_reachability(),
+			// Posts a person re-titled or re-described in WordPress; MSH holds its own rewrites off them.
+			'hand_edits'     => MSH_SEO_Hand_Edit::recent(),
 		);
 	}
 

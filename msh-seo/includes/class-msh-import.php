@@ -314,7 +314,11 @@ class MSH_SEO_Import {
                     continue;
                 }
 
-                update_post_meta( $post_id, $msh_key, sanitize_text_field( $source_value ) );
+                MSH_SEO_Hand_Edit::machine(
+                    static function () use ( $post_id, $msh_key, $source_value ) {
+                        update_post_meta( $post_id, $msh_key, sanitize_text_field( $source_value ) );
+                    }
+                );
                 $did_import = true;
             }
 

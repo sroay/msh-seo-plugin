@@ -197,7 +197,12 @@ class MSH_SEO_Analytics {
                 $desc = $content;
             }
 
-            update_post_meta( $post->ID, '_msh_seo_description', sanitize_text_field( $desc ) );
+            $fixed_desc = sanitize_text_field( $desc );
+            MSH_SEO_Hand_Edit::machine(
+                static function () use ( $post, $fixed_desc ) {
+                    update_post_meta( $post->ID, '_msh_seo_description', $fixed_desc );
+                }
+            );
             $fixed++;
         }
 
