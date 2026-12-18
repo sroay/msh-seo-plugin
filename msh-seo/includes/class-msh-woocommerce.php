@@ -95,6 +95,15 @@ class MSH_SEO_WooCommerce {
      * @return array Modified markup.
      */
     public static function filter_product_schema( $markup, $product ) {
+        // When MSH prints its own Product block (no other SEO plugin active),
+        // drop WooCommerce's: two Product blocks for one product can cost the
+        // store its price and rating snippets. MSH's block carries the same
+        // offers, ratings and reviews plus brand, GTIN and MPN. WooCommerce
+        // skips a markup without @type (1.6.5).
+        if ( ! class_exists( 'MSH_SEO_Conflicts' ) || MSH_SEO_Conflicts::should_output() ) {
+            return array();
+        }
+
         // Add GTIN and MPN if available.
         $gtin = get_post_meta( $product->get_id(), '_msh_seo_product_gtin', true );
         $mpn  = get_post_meta( $product->get_id(), '_msh_seo_product_mpn', true );

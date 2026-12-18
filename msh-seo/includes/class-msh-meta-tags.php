@@ -106,7 +106,7 @@ class MSH_SEO_Meta_Tags {
             // Robots tag
             $robots = self::get_robots_tag( $post );
             if ( $robots ) {
-                printf( '<meta name="robots" content="%s, max-image-preview:large" />' . "\n", esc_attr( $robots ) );
+                self::print_robots( $robots . ', max-image-preview:large' );
             }
 
             // Open Graph
@@ -178,7 +178,7 @@ class MSH_SEO_Meta_Tags {
 
         printf( '<meta name="description" content="%s" />' . "\n", esc_attr( $description ) );
         printf( '<link rel="canonical" href="%s" />' . "\n", esc_url( $blog_url ) );
-        printf( '<meta name="robots" content="index, follow, max-image-preview:large" />' . "\n" );
+        self::print_robots( 'index, follow, max-image-preview:large' );
 
         // OG tags
         printf( '<meta property="og:title" content="%s - Blog" />' . "\n", esc_attr( $site_name ) );
@@ -275,9 +275,9 @@ class MSH_SEO_Meta_Tags {
 
         // Robots
         if ( $noindex ) {
-            echo '<meta name="robots" content="noindex, follow" />' . "\n";
+            self::print_robots( 'noindex, follow' );
         } else {
-            echo '<meta name="robots" content="index, follow, max-image-preview:large" />' . "\n";
+            self::print_robots( 'index, follow, max-image-preview:large' );
         }
 
         // OG tags
@@ -446,6 +446,21 @@ class MSH_SEO_Meta_Tags {
             return $set;
         }
         return get_permalink( $post );
+    }
+
+    /**
+     * Print the robots meta tag, unless the site is set to discourage search
+     * engines (Settings > Reading). WordPress itself prints "noindex, nofollow"
+     * then; ours said "index, follow" next to it, so a staging or private
+     * site carried two robots tags that contradicted each other (1.6.5).
+     *
+     * @param string $content The robots directives.
+     */
+    private static function print_robots( $content ) {
+        if ( '0' === (string) get_option( 'blog_public' ) ) {
+            return;
+        }
+        printf( '<meta name="robots" content="%s" />' . "\n", esc_attr( $content ) );
     }
 
     /**
