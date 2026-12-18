@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.4
+Stable tag: 1.6.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -180,6 +180,11 @@ Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
 
+= 1.6.5 =
+* Fixed: with Yoast SEO, Rank Math or another SEO plugin active, MSH SEO still printed its own schema, so posts carried two article graphs. Schema now stands down with the titles, descriptions and sitemaps, as described above.
+* Fixed: WooCommerce product pages carried the product's schema three times (twice from MSH SEO, once from WooCommerce). They now carry one Product block, MSH SEO's, which has the same offers, ratings and reviews plus brand, GTIN and MPN. With another SEO plugin active, WooCommerce's own block stays and MSH SEO adds GTIN and MPN to it.
+* Fixed: on a site set to discourage search engines (Settings > Reading), MSH SEO printed an "index, follow" robots tag next to WordPress's "noindex, nofollow". It now leaves the robots tag to WordPress there.
+
 = 1.6.4 =
 * MSH can add, change and list redirects at once through a signed route (msh-seo/v2/redirects). Rules are checked (same-site address, no loops) and chains are kept to one hop: if A goes to B and B goes to C, A goes to C. 410 Gone rules are supported. The daily check-in never removes these rules.
 * MSH can take a page down through a signed route: back to draft, to the trash, or to the trash with a 301 to another page and an IndexNow notice for the old address.
@@ -274,6 +279,9 @@ Privacy Policy: https://marketingsohigh.com/privacy
 For releases before 1.3.0, see [changelog.txt](https://plugins.svn.wordpress.org/msh-seo/trunk/changelog.txt).
 
 == Upgrade Notice ==
+
+= 1.6.5 =
+Recommended if you also run Yoast SEO or another SEO plugin: posts carried a second, duplicate schema graph from MSH SEO. Also fixes triple Product schema on WooCommerce product pages. Fixed.
 
 = 1.5.8 =
 Recommended if you also run Yoast SEO or Rank Math: Search Console could not be connected from MSH, because the verification tag was left out. Fixed.

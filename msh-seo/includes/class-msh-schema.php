@@ -32,11 +32,21 @@ class MSH_SEO_Schema {
      * @return void
      */
     public static function output_schema() {
-        // If WooCommerce Product page, delegate to Product schema
+        // 1.6.5: stand down like the titles, meta tags, sitemap and breadcrumbs
+        // do when Yoast, Rank Math or another SEO plugin is active. This was
+        // hooked unconditionally, so with Yoast every post carried two article
+        // graphs (Yoast's Article plus ours), the duplicate structured data the
+        // readme promised could not happen. Same switch, same filter.
+        if ( class_exists( 'MSH_SEO_Conflicts' ) && ! MSH_SEO_Conflicts::should_output() ) {
+            return;
+        }
+
+        // A WooCommerce product page gets its Product block from
+        // MSH_SEO_WooCommerce::output_product_schema (wp_head, 3). Printing it
+        // here as well gave every product page two identical Product blocks
+        // (1.6.5).
         if ( function_exists( 'is_product' ) && is_product() && class_exists( 'MSH_SEO_WooCommerce' ) ) {
-            $product_schema = MSH_SEO_WooCommerce::get_product_schema( get_the_ID() );
-            if ( $product_schema ) {
-                wp_print_inline_script_tag( wp_json_encode( $product_schema, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP ), array( 'type' => 'application/ld+json' ) );
+            if ( MSH_SEO_WooCommerce::get_product_schema( get_the_ID() ) ) {
                 return;
             }
         }
