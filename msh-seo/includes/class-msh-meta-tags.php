@@ -610,12 +610,10 @@ class MSH_SEO_Meta_Tags {
      * @return array
      */
     public static function filter_document_title( $title_parts ) {
-        if ( ! is_singular() ) {
-            return $title_parts;
-        }
-
-        $post = get_queried_object();
-        if ( ! $post ) {
+        // The posts page is a page with a saved title too. Until 1.6.6 only its
+        // description was used, and the blog of a site was called "Blog".
+        $post = is_singular() || is_home() ? get_queried_object() : null;
+        if ( ! $post instanceof WP_Post ) {
             return $title_parts;
         }
 
@@ -623,7 +621,7 @@ class MSH_SEO_Meta_Tags {
         if ( ! empty( $seo_title ) ) {
             // A SERP title is written to fit Google's ~60 characters on its
             // own. Appending " – Site Name" pushed every one past the cut.
-            return array( 'title' => $seo_title );
+            return array( 'title' => $seo_title ) + array_intersect_key( $title_parts, array( 'page' => 1 ) );
         }
 
         return $title_parts;
