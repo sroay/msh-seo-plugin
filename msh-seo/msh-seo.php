@@ -3,7 +3,7 @@
  * Plugin Name: MSH SEO
  * Plugin URI: https://github.com/sroay/msh-seo-plugin
  * Description: Free SEO tools for WordPress with AI-powered content optimization. Connects to Marketing So High for advanced AI features.
- * Version: 1.6.5
+ * Version: 1.6.6
  * Author: Techno Believe Solutions
  * Author URI: https://technobelieve.com
  * License: GPLv2 or later
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'MSH_SEO_VERSION', '1.6.5' );
+define( 'MSH_SEO_VERSION', '1.6.6' );
 define( 'MSH_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MSH_SEO_URL', plugin_dir_url( __FILE__ ) );
 
@@ -76,6 +76,7 @@ require_once MSH_SEO_DIR . 'includes/class-msh-answer.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-hand-edit.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-beacon.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-redirect-api.php';
+require_once MSH_SEO_DIR . 'includes/class-msh-page-seo.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-events.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-tracking.php';
 require_once MSH_SEO_DIR . 'includes/class-msh-conflicts.php';
@@ -417,6 +418,7 @@ MSH_SEO_Beacon::init();
 MSH_SEO_Signing::init();
 MSH_SEO_Content::init();
 MSH_SEO_Redirect_API::init();
+MSH_SEO_Page_SEO::init();
 MSH_SEO_Events::init();
 
 // msh_location post type, "Where we work" hub (1.6.3). Registered on every

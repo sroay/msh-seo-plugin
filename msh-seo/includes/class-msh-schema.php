@@ -194,8 +194,9 @@ class MSH_SEO_Schema {
             }
         }
 
-        // Always add the Article schema for single posts/pages.
-        $schemas[] = self::get_article_schema( $post );
+        // A page of the site is a page, not an article. Pages MSH wrote itself keep theirs.
+        $is_page   = 'page' === $post->post_type && 'article' !== $override && '' === (string) get_post_meta( $post->ID, MSH_SEO_Content::META_ID, true );
+        $schemas[] = $is_page ? self::get_page_schema( $post ) : self::get_article_schema( $post );
 
         return $schemas;
     }
@@ -203,6 +204,43 @@ class MSH_SEO_Schema {
     // ------------------------------------------------------------------
     // Individual schema builders
     // ------------------------------------------------------------------
+
+    /**
+     * WebPage schema for a page of the site: home, services, contact and so on (1.6.6). They were all called an Article,
+     * with an author and a word count, which tells search engines and AI assistants the wrong thing.
+     *
+     * @param WP_Post $post The page.
+     * @return array Schema array.
+     */
+    private static function get_page_schema( WP_Post $post ) {
+        $types = array( 'about_page' => 'AboutPage', 'contact_page' => 'ContactPage' );
+        $kind  = MSH_SEO_Page_Types::detect_page_type( $post->ID );
+        $url   = esc_url( get_permalink( $post ) );
+        $home  = esc_url( home_url( '/' ) );
+        $title = get_post_meta( $post->ID, '_msh_seo_title', true );
+
+        $schema = array(
+            '@type'        => $types[ $kind ] ?? 'WebPage',
+            '@id'          => $url . '#webpage',
+            'url'          => $url,
+            'name'         => wp_strip_all_tags( $title ? $title : get_the_title( $post ) ),
+            'isPartOf'     => array( '@type' => 'WebSite', '@id' => $home . '#website', 'name' => wp_strip_all_tags( get_bloginfo( 'name' ) ), 'url' => $home ),
+            'dateModified' => get_the_modified_date( 'c', $post ),
+            'inLanguage'   => get_bloginfo( 'language' ),
+        );
+        if ( in_array( $kind, array( 'homepage', 'about_page', 'contact_page' ), true ) ) {
+            $schema['about'] = array( '@id' => $home . '#organization' );
+        }
+        $description = get_post_meta( $post->ID, '_msh_seo_description', true );
+        if ( $description ) {
+            $schema['description'] = wp_strip_all_tags( $description );
+        }
+        $image_url = self::get_post_image_url( $post->ID );
+        if ( $image_url ) {
+            $schema['primaryImageOfPage'] = array( '@type' => 'ImageObject', 'url' => esc_url( $image_url ) );
+        }
+        return $schema;
+    }
 
     /**
      * Generate Article or BlogPosting schema.

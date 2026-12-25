@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.5
+Stable tag: 1.6.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -180,6 +180,11 @@ Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
 
+= 1.6.6 =
+* MSH can suggest a better search title and description for your main pages (home, services, contact), and set them after you approve. Only those two fields can be changed: the page's text, design and address are never written. With Yoast SEO or Rank Math active, their fields are used.
+* Fixed: pages were marked up as an Article with an author. Pages now carry WebPage, AboutPage or ContactPage.
+* Fixed: the title saved for your blog page (Settings > Reading > Posts page) was not used.
+
 = 1.6.5 =
 * Fixed: with Yoast SEO, Rank Math or another SEO plugin active, MSH SEO still printed its own schema, so posts carried two article graphs. Schema now stands down with the titles, descriptions and sitemaps, as described above.
 * Fixed: WooCommerce product pages carried the product's schema three times (twice from MSH SEO, once from WooCommerce). They now carry one Product block, MSH SEO's, which has the same offers, ratings and reviews plus brand, GTIN and MPN. With another SEO plugin active, WooCommerce's own block stays and MSH SEO adds GTIN and MPN to it.
@@ -279,6 +284,9 @@ Privacy Policy: https://marketingsohigh.com/privacy
 For releases before 1.3.0, see [changelog.txt](https://plugins.svn.wordpress.org/msh-seo/trunk/changelog.txt).
 
 == Upgrade Notice ==
+
+= 1.6.6 =
+Main pages get the right page type for search engines, and MSH can set their search title and description after you approve.
 
 = 1.6.5 =
 Recommended if you also run Yoast SEO or another SEO plugin: posts carried a second, duplicate schema graph from MSH SEO. Also fixes triple Product schema on WooCommerce product pages. Fixed.
