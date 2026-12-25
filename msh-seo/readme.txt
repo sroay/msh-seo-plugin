@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.6
+Stable tag: 1.6.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -180,6 +180,12 @@ Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
 
+= 1.6.7 =
+* Undo for main pages always works: the old search title and description go back exactly as they were, however long, and with the variables Yoast SEO and Rank Math use.
+* Fixed: a description you approved could be taken for garbled text, for example one with both "WordPress" and "professionals" in it. It was then not shown, and "Generate missing descriptions" would have replaced it.
+* Fixed: the search title and description saved for your WooCommerce shop page were not used.
+* Fixed: a page you set to Article in the Schema panel was marked up as a WebPage in 1.6.6.
+
 = 1.6.6 =
 * MSH can suggest a better search title and description for your main pages (home, services, contact), and set them after you approve. Only those two fields can be changed: the page's text, design and address are never written. With Yoast SEO or Rank Math active, their fields are used.
 * Fixed: pages were marked up as an Article with an author. Pages now carry WebPage, AboutPage or ContactPage.
@@ -284,6 +290,9 @@ Privacy Policy: https://marketingsohigh.com/privacy
 For releases before 1.3.0, see [changelog.txt](https://plugins.svn.wordpress.org/msh-seo/trunk/changelog.txt).
 
 == Upgrade Notice ==
+
+= 1.6.7 =
+Search titles and descriptions of main pages, the shop page included, are shown as approved and can always be put back.
 
 = 1.6.6 =
 Main pages get the right page type for search engines, and MSH can set their search title and description after you approve.

@@ -35,5 +35,11 @@ check( 'too long refused', null === $P::clean( str_repeat( 'a', 321 ) ) );
 check( 'not text refused', null === $P::clean( array( 'x' ) ) );
 check( 'accents count as one', null !== $P::clean( str_repeat( 'é', 320 ) ) );
 
+// Old words go back as they were.
+check( 'a long old description goes back', str_repeat( 'a ', 300 ) === $P::as_it_was( str_repeat( 'a ', 300 ) ) );
+check( 'old words with a sign go back', 'Shop > Cakes' === $P::as_it_was( 'Shop > Cakes' ) );
+check( 'old Yoast variables go back', '%%title%% %%sep%% %%sitename%%' === $P::as_it_was( '%%title%% %%sep%% %%sitename%%' ) );
+check( 'not text does not go back', null === $P::as_it_was( array( 'x' ) ) && null === $P::as_it_was( str_repeat( 'a', 5001 ) ) );
+
 echo $fail ? "$fail failed\n" : "page-seo: all passed\n";
 exit( $fail ? 1 : 0 );

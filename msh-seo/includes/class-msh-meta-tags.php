@@ -150,6 +150,38 @@ class MSH_SEO_Meta_Tags {
     }
 
     /**
+     * A stored description fit to print. One its owner approved in MSH always is
+     * (1.6.7): "WordPress websites for professionals" has both signs of garbled
+     * text and is not.
+     *
+     * @param int    $post_id The page or post.
+     * @param string $text    The stored description.
+     * @return bool
+     */
+    public static function is_usable( $post_id, $text ) {
+        if ( empty( $text ) ) {
+            return false;
+        }
+        return md5( $text ) === get_post_meta( $post_id, MSH_SEO_Page_SEO::APPROVED, true ) || ! self::is_garbled( $text );
+    }
+
+    /**
+     * The page behind the WooCommerce shop, or null when this is another page.
+     * WordPress shows the shop as a list of products, so the page's own search
+     * title and description never reached it (1.6.7).
+     *
+     * @return WP_Post|null
+     */
+    private static function shop_page() {
+        if ( ! function_exists( 'is_shop' ) || ! function_exists( 'wc_get_page_id' ) || ! is_shop() || is_search() ) {
+            return null;
+        }
+        $id   = (int) wc_get_page_id( 'shop' );
+        $page = $id > 0 ? get_post( $id ) : null;
+        return $page instanceof WP_Post ? $page : null;
+    }
+
+    /**
      * Output meta tags for the blog listing page (is_home()).
      */
     private static function output_blog_page_meta() {
@@ -164,7 +196,7 @@ class MSH_SEO_Meta_Tags {
         if ( $posts_page_id ) {
             $page_desc = get_post_meta( $posts_page_id, '_msh_seo_description', true );
             // Only use stored description if it's not garbled
-            if ( ! empty( $page_desc ) && ! self::is_garbled( $page_desc ) ) {
+            if ( self::is_usable( $posts_page_id, $page_desc ) ) {
                 $description = $page_desc;
             }
         }
@@ -227,6 +259,7 @@ class MSH_SEO_Meta_Tags {
         $title       = '';
         $description = '';
         $canonical   = '';
+        $own_title   = '';
 
         if ( is_category() ) {
             $cat         = get_queried_object();
@@ -258,6 +291,15 @@ class MSH_SEO_Meta_Tags {
             $title       = MSH_SEO_Locations::hub_title();
             $description = MSH_SEO_Locations::hub_description();
             $canonical   = MSH_SEO_Locations::hub_url();
+        } elseif ( ! is_paged() && self::shop_page() ) {
+            // Only what somebody saved for the shop. Without that, nothing new.
+            $shop  = self::shop_page();
+            $words = get_post_meta( $shop->ID, '_msh_seo_description', true );
+            // Written to stand alone, so the site's name is not put behind it again.
+            $own_title = (string) get_post_meta( $shop->ID, '_msh_seo_title', true );
+            if ( self::is_usable( $shop->ID, $words ) ) {
+                $description = $words;
+            }
         }
 
         // Trim description
@@ -281,7 +323,7 @@ class MSH_SEO_Meta_Tags {
         }
 
         // OG tags
-        $og_title = ! empty( $title ) ? $title . ' - ' . $site_name : $site_name;
+        $og_title = '' !== $own_title ? $own_title : ( ! empty( $title ) ? $title . ' - ' . $site_name : $site_name );
         printf( '<meta property="og:title" content="%s" />' . "\n", esc_attr( $og_title ) );
         if ( $description ) {
             printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $description ) );
@@ -344,7 +386,7 @@ class MSH_SEO_Meta_Tags {
         // Use stored description ONLY if it exists and isn't garbled.
         // Garbled descriptions were created by old auto-fix that concatenated
         // words when stripping Divi shortcodes (e.g. "BELIEVEWork").
-        if ( ! empty( $stored_desc ) && ! self::is_garbled( $stored_desc ) ) {
+        if ( self::is_usable( $post->ID, $stored_desc ) ) {
             // Stored description is clean — use it directly (it's already plain text).
             $desc = self::trim_description( $stored_desc );
             return $desc;
@@ -612,7 +654,7 @@ class MSH_SEO_Meta_Tags {
     public static function filter_document_title( $title_parts ) {
         // The posts page is a page with a saved title too. Until 1.6.6 only its
         // description was used, and the blog of a site was called "Blog".
-        $post = is_singular() || is_home() ? get_queried_object() : null;
+        $post = is_singular() || is_home() ? get_queried_object() : self::shop_page();
         if ( ! $post instanceof WP_Post ) {
             return $title_parts;
         }

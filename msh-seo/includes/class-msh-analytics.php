@@ -150,14 +150,10 @@ class MSH_SEO_Analytics {
             ),
         ) );
 
-        // Filter to only garbled ones: must have BOTH a lowercase→uppercase
-        // transition AND a long unbroken letter run (13+ chars).
+        // Only the garbled ones, and never one its owner approved in MSH.
         $posts_garbled = array();
         foreach ( $posts_with_desc as $p ) {
-            $stored = get_post_meta( $p->ID, '_msh_seo_description', true );
-            $has_transition = preg_match_all( '/[a-z][A-Z]/', $stored ) >= 1;
-            $has_long_run   = preg_match_all( '/[a-zA-Z]{13,}/', $stored ) >= 1;
-            if ( $has_transition && $has_long_run ) {
+            if ( ! MSH_SEO_Meta_Tags::is_usable( $p->ID, get_post_meta( $p->ID, '_msh_seo_description', true ) ) ) {
                 $posts_garbled[] = $p;
             }
         }

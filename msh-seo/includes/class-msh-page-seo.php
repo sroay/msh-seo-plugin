@@ -1,6 +1,6 @@
 <?php
 /**
- * Main pages (1.6.6): GET msh-seo/v2/pages and POST msh-seo/v2/pages/{id}/seo.
+ * Main pages (1.6.6, putting back 1.6.7): GET msh-seo/v2/pages and POST msh-seo/v2/pages/{id}/seo.
  *
  * MSH reads which pages a site has and what is saved for search engines, and sets a page's search title and search
  * description after its owner approved them. That is all these routes can do: the page's own title, text, design, address
@@ -20,6 +20,10 @@ class MSH_SEO_Page_SEO {
 
 	const MAX_PAGES = 200;
 	const MAX_CHARS = 320;
+	/** What was there before is put back as it was, however long. Only something that is no title or description at all is refused. */
+	const MAX_OLD_CHARS = 5000;
+	/** Marks a description its owner approved, so MSH_SEO_Meta_Tags does not take it for garbled text. */
+	const APPROVED = '_msh_seo_description_ok';
 
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
@@ -73,6 +77,11 @@ class MSH_SEO_Page_SEO {
 		return $text;
 	}
 
+	/** Words that were on the site before and go back: exactly as they were, a plugin's variables and all. */
+	public static function as_it_was( $value ) {
+		return is_string( $value ) && mb_strlen( $value ) <= self::MAX_OLD_CHARS ? $value : null;
+	}
+
 	/** Changes when anything a visitor reads or sees on the page is edited. */
 	private static function fingerprint( $post ) {
 		return hash( 'sha256', implode( "\n", array( $post->post_title, $post->post_content, $post->post_excerpt, $post->post_name, $post->post_status, (string) get_page_template_slug( $post->ID ) ) ) );
@@ -111,14 +120,18 @@ class MSH_SEO_Page_SEO {
 		return rest_ensure_response( array(
 			'seo_plugin' => $fields ? $fields[0] : implode( ', ', MSH_SEO_Conflicts::detected() ),
 			'writable'   => (bool) $fields,
+			// MSH suggests nothing on a site where the old words could not be put back.
+			'restores'   => true,
 			'site_name'  => html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ),
 			'pages'      => $pages,
 		) );
 	}
 
 	/**
-	 * Body: { title?, description?, expect: { title?, description? } }. An empty string removes what was saved.
-	 * `expect` is what MSH saw saved before: when somebody changed it since, nothing is written.
+	 * Body: { title?, description?, expect: { title?, description? }, restore? }. An empty string removes what was saved.
+	 * `expect` is what MSH saw saved before: when somebody changed it since, nothing is written. Words that are saved already
+	 * are not a change: MSH asks again when it never got the answer.
+	 * `restore`: these are the old words, put them back exactly as they were.
 	 */
 	public static function rest_save( $request ) {
 		$body   = $request->get_json_params();
@@ -130,32 +143,45 @@ class MSH_SEO_Page_SEO {
 		if ( ! $fields ) {
 			return new WP_Error( 'msh_other_seo_plugin', 'Another SEO plugin owns the titles on this site.', array( 'status' => 409 ) );
 		}
-		$before = self::saved( $post->ID, $fields );
-		$write  = array();
+		$before  = self::saved( $post->ID, $fields );
+		$write   = array();
+		$asked   = false;
+		$restore = is_array( $body ) && ! empty( $body['restore'] );
 		foreach ( array( 'title' => $fields[1], 'description' => $fields[2] ) as $name => $key ) {
 			if ( ! is_array( $body ) || ! array_key_exists( $name, $body ) ) {
 				continue;
 			}
-			$value = self::clean( $body[ $name ] );
+			$asked = true;
+			$value = $restore ? self::as_it_was( $body[ $name ] ) : self::clean( $body[ $name ] );
 			if ( null === $value ) {
 				return new WP_Error( 'msh_bad_words', 'The ' . $name . ' cannot be saved as it is.', array( 'status' => 400 ) );
+			}
+			if ( $value === $before[ $name ] ) {
+				continue;
 			}
 			if ( ! isset( $body['expect'][ $name ] ) || (string) $body['expect'][ $name ] !== $before[ $name ] ) {
 				return new WP_Error( 'msh_changed', 'The ' . $name . ' was changed on the website since MSH read it.', array( 'status' => 409 ) );
 			}
 			$write[ $key ] = $value;
 		}
-		if ( ! $write ) {
+		if ( ! $asked ) {
 			return new WP_Error( 'msh_nothing', 'Send a title or a description.', array( 'status' => 400 ) );
 		}
 
 		$print = self::fingerprint( $post );
-		MSH_SEO_Hand_Edit::machine( function () use ( $post, $write ) {
+		MSH_SEO_Hand_Edit::machine( function () use ( $post, $write, $restore ) {
 			foreach ( $write as $key => $value ) {
 				if ( '' === $value ) {
 					delete_post_meta( $post->ID, $key );
 				} else {
 					update_post_meta( $post->ID, $key, wp_slash( $value ) );
+				}
+				if ( '_msh_seo_description' === $key ) {
+					if ( $restore || '' === $value ) {
+						delete_post_meta( $post->ID, self::APPROVED );
+					} else {
+						update_post_meta( $post->ID, self::APPROVED, md5( $value ) );
+					}
 				}
 			}
 		} );

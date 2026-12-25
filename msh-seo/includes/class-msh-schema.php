@@ -194,8 +194,10 @@ class MSH_SEO_Schema {
             }
         }
 
-        // A page of the site is a page, not an article. Pages MSH wrote itself keep theirs.
-        $is_page   = 'page' === $post->post_type && 'article' !== $override && '' === (string) get_post_meta( $post->ID, MSH_SEO_Content::META_ID, true );
+        // A page of the site is a page, not an article. Pages MSH wrote itself keep theirs, and so does a page
+        // whose owner chose Article or BlogPosting in the Schema panel.
+        $chosen    = in_array( strtolower( (string) $override ), array( 'article', 'blogposting' ), true );
+        $is_page   = 'page' === $post->post_type && ! $chosen && '' === (string) get_post_meta( $post->ID, MSH_SEO_Content::META_ID, true );
         $schemas[] = $is_page ? self::get_page_schema( $post ) : self::get_article_schema( $post );
 
         return $schemas;
