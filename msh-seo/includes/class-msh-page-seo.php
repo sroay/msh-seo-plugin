@@ -131,22 +131,23 @@ class MSH_SEO_Page_SEO {
 	 * Body: { title?, description?, expect: { title?, description? }, restore? }. An empty string removes what was saved.
 	 * `expect` is what MSH saw saved before: when somebody changed it since, nothing is written. Words that are saved already
 	 * are not a change: MSH asks again when it never got the answer.
-	 * `restore`: these are the old words, put them back exactly as they were.
+	 * `restore`: these are the old words, put them back exactly as they were, also on a page that was taken offline since.
 	 */
 	public static function rest_save( $request ) {
 		$body   = $request->get_json_params();
 		$post   = get_post( (int) $request['id'] );
 		$fields = self::fields_for( MSH_SEO_Conflicts::detected() );
-		if ( ! $post || 'page' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password ) {
+		$restore = is_array( $body ) && ! empty( $body['restore'] );
+		$public  = $post && 'publish' === $post->post_status && '' === $post->post_password;
+		if ( ! $post || 'page' !== $post->post_type || ( ! $public && ! $restore ) ) {
 			return new WP_Error( 'msh_no_page', 'There is no public page with this number.', array( 'status' => 404 ) );
 		}
 		if ( ! $fields ) {
 			return new WP_Error( 'msh_other_seo_plugin', 'Another SEO plugin owns the titles on this site.', array( 'status' => 409 ) );
 		}
-		$before  = self::saved( $post->ID, $fields );
-		$write   = array();
-		$asked   = false;
-		$restore = is_array( $body ) && ! empty( $body['restore'] );
+		$before = self::saved( $post->ID, $fields );
+		$write  = array();
+		$asked  = false;
 		foreach ( array( 'title' => $fields[1], 'description' => $fields[2] ) as $name => $key ) {
 			if ( ! is_array( $body ) || ! array_key_exists( $name, $body ) ) {
 				continue;
