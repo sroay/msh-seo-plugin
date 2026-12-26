@@ -224,7 +224,7 @@ class MSH_SEO_Page_SEO {
 			}
 		} );
 		if ( $write && 'Yoast SEO' === $fields[0] && ! in_array( 'Yoast SEO', MSH_SEO_Conflicts::detected(), true ) ) {
-			self::forget_yoast_copy( $post->ID );
+			self::correct_yoast_copy( $post->ID, $write, $fields );
 		}
 		self::forget_cached_copy( $post );
 
@@ -239,14 +239,20 @@ class MSH_SEO_Page_SEO {
 
 	/**
 	 * Yoast prints from a table of its own and keeps it up to date only while it is on. Switched on again, it would print the
-	 * words that were taken back. Without the page's line in it, Yoast makes a new one from the fields.
+	 * words that were taken back. The page's line stays, because the breadcrumbs of the pages below it point to that line.
 	 */
-	private static function forget_yoast_copy( $post_id ) {
+	private static function correct_yoast_copy( $post_id, $write, $fields ) {
 		global $wpdb;
 		$table = $wpdb->prefix . 'yoast_indexable';
+		$line  = array();
+		foreach ( array( 'title' => $fields[1], 'description' => $fields[2] ) as $column => $key ) {
+			if ( isset( $write[ $key ] ) ) {
+				$line[ $column ] = '' === $write[ $key ] ? null : $write[ $key ];
+			}
+		}
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- another plugin's table, and that plugin is off.
-		if ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
-			$wpdb->delete( $table, array( 'object_id' => $post_id, 'object_type' => 'post' ), array( '%d', '%s' ) );
+		if ( $line && $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
+			$wpdb->update( $table, $line, array( 'object_id' => $post_id, 'object_type' => 'post' ) );
 		}
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery
 	}
