@@ -317,6 +317,9 @@ class MSH_SEO_Import {
                 MSH_SEO_Hand_Edit::machine(
                     static function () use ( $post_id, $msh_key, $source_value ) {
                         update_post_meta( $post_id, $msh_key, sanitize_text_field( $source_value ) );
+                        if ( '_msh_seo_description' === $msh_key ) {
+                            MSH_SEO_Page_SEO::mark( $post_id, array( (string) get_post_meta( $post_id, $msh_key, true ) ) );
+                        }
                     }
                 );
                 $did_import = true;

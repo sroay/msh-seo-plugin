@@ -96,6 +96,10 @@ class MSH_SEO_Hand_Edit {
 		if ( $post_id <= 0 || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
 			return;
 		}
+		// 1.6.7: written on purpose, by a person or by MSH. Only the plugin's own automatic fix ever glued words together.
+		if ( '_msh_seo_description' === $meta_key && 0 === self::$paused ) {
+			MSH_SEO_Page_SEO::mark( $post_id, array( (string) get_post_meta( $post_id, $meta_key, true ) ) );
+		}
 		if ( ! self::is_person_request() ) {
 			return;
 		}

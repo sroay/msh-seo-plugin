@@ -2,7 +2,7 @@
 Contributors: technobelievesolutions
 Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 1.6.7
 License: GPLv2 or later
@@ -171,6 +171,7 @@ Provides the features listed under "Needs a Marketing So High account". Nothing 
 * Smart call-to-action blocks: the plugin fetches their wording from Marketing So High, and forwards which block a visitor saw or clicked and on which page. No visitor identity is sent.
 * Sending a post to your social channels: the post's title, excerpt, text, URL, featured image URL and the channels you picked.
 * Newsletter form: shown under posts only if your Marketing So High account has a newsletter. A visitor who fills it in sends their email address and the site's hostname from their own browser to the newsletter's double opt-in endpoint, and is not subscribed until they confirm by email.
+* Main pages: when you ask the dashboard to look at your pages, it reads the names, addresses and page types of your published pages and the search titles and descriptions saved for them, those in Yoast SEO or Rank Math included. After you approve new words there, it saves them in those two fields.
 * When the dashboard publishes an article to your site, the plugin downloads the article's featured image from the address the dashboard supplies.
 
 No user accounts, passwords or comment content are sent.
@@ -181,10 +182,13 @@ Privacy Policy: https://marketingsohigh.com/privacy
 == Changelog ==
 
 = 1.6.7 =
-* Undo for main pages always works: the old search title and description go back exactly as they were, however long, and with the variables Yoast SEO and Rank Math use.
-* Fixed: a description you approved could be taken for garbled text, for example one with both "WordPress" and "professionals" in it. It was then not shown, and "Generate missing descriptions" would have replaced it.
+* Undo for main pages: the old search title and description go back exactly as they were, however long, and with the variables Yoast SEO and Rank Math use. It also works on a page that was taken offline since, and on a site that has another SEO plugin by now.
+* Fixed: a good description could be taken for garbled text when it had a name like "SaaS" or "WordPress" and a long word like "automatically" in it. It was then not shown, and "Auto-Generate All" would have replaced it. What you write yourself is now always shown.
+* Fixed: themes that write their own title, like Divi, hid the search title saved for a page or post.
+* Fixed: search titles imported from Yoast SEO or Rank Math could show "%%sep%% %%sitename%%". The page's name, the site's name and the like are now filled in.
 * Fixed: the search title and description saved for your WooCommerce shop page were not used.
-* Fixed: a page you set to Article in the Schema panel was marked up as a WebPage in 1.6.6.
+* Fixed: a home page with your latest posts could take the description and the address of a page that used to be the blog.
+* Fixed: in the Schema panel, "FAQ Page" and "How-To" now add that markup, and "None" switches the page's markup off. A page set to Article was marked up as a WebPage in 1.6.6.
 
 = 1.6.6 =
 * MSH can suggest a better search title and description for your main pages (home, services, contact), and set them after you approve. Only those two fields can be changed: the page's text, design and address are never written. With Yoast SEO or Rank Math active, their fields are used.
@@ -292,7 +296,7 @@ For releases before 1.3.0, see [changelog.txt](https://plugins.svn.wordpress.org
 == Upgrade Notice ==
 
 = 1.6.7 =
-Search titles and descriptions of main pages, the shop page included, are shown as approved and can always be put back.
+The search titles and descriptions you save are shown, also on Divi and on the shop page, and what MSH changed can be put back exactly.
 
 = 1.6.6 =
 Main pages get the right page type for search engines, and MSH can set their search title and description after you approve.

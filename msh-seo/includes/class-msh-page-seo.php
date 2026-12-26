@@ -20,9 +20,9 @@ class MSH_SEO_Page_SEO {
 
 	const MAX_PAGES = 200;
 	const MAX_CHARS = 320;
-	/** What was there before is put back as it was, however long. Only something that is no title or description at all is refused. */
-	const MAX_OLD_CHARS = 5000;
-	/** Marks a description its owner approved, so MSH_SEO_Meta_Tags does not take it for garbled text. */
+	/** MSH stops waiting before this. What lands later would change a page after MSH said that nothing was changed. */
+	const TOO_LATE = 35;
+	/** Marks of the descriptions somebody wrote or approved on purpose, so MSH_SEO_Meta_Tags does not take them for garbled text. */
 	const APPROVED = '_msh_seo_description_ok';
 
 	public static function init() {
@@ -60,6 +60,11 @@ class MSH_SEO_Page_SEO {
 		return null;
 	}
 
+	/** The fields of one SEO plugin by its name, active or not. */
+	public static function fields_named( $name ) {
+		return self::fields_for( 'MSH SEO' === $name ? array() : array( $name ) );
+	}
+
 	/**
 	 * Words fit to save, or null. Yoast and Rank Math read %word% as a variable, so such words would print something else.
 	 */
@@ -77,9 +82,23 @@ class MSH_SEO_Page_SEO {
 		return $text;
 	}
 
-	/** Words that were on the site before and go back: exactly as they were, a plugin's variables and all. */
+	/** Words that were on the site before and go back: exactly as they were, however long, a plugin's variables and all. */
 	public static function as_it_was( $value ) {
-		return is_string( $value ) && mb_strlen( $value ) <= self::MAX_OLD_CHARS ? $value : null;
+		return is_string( $value ) ? $value : null;
+	}
+
+	/** Remember which descriptions of a page were written on purpose: the one there now, and the one that may come back. */
+	public static function mark( $post_id, $texts ) {
+		$marks = array_unique( array_map( 'md5', array_filter( $texts, 'strlen' ) ) );
+		if ( $marks ) {
+			update_post_meta( $post_id, self::APPROVED, implode( ' ', $marks ) );
+		} else {
+			delete_post_meta( $post_id, self::APPROVED );
+		}
+	}
+
+	public static function is_marked( $post_id, $text ) {
+		return in_array( md5( (string) $text ), explode( ' ', (string) get_post_meta( $post_id, self::APPROVED, true ) ), true );
 	}
 
 	/** Changes when anything a visitor reads or sees on the page is edited. */
@@ -94,18 +113,32 @@ class MSH_SEO_Page_SEO {
 		);
 	}
 
+	private static function is_public_page( $post ) {
+		return $post && 'page' === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password;
+	}
+
 	public static function rest_list() {
 		$fields = self::fields_for( MSH_SEO_Conflicts::detected() );
-		$posts  = get_posts( array(
-			'post_type'        => 'page',
-			'post_status'      => 'publish',
-			'has_password'     => false,
-			'posts_per_page'   => self::MAX_PAGES,
-			'orderby'          => array( 'menu_order' => 'ASC', 'ID' => 'ASC' ),
-			'suppress_filters' => true,
+		$found  = new WP_Query( array(
+			'post_type'              => 'page',
+			'post_status'            => 'publish',
+			'has_password'           => false,
+			'posts_per_page'         => self::MAX_PAGES,
+			'orderby'                => array( 'menu_order' => 'ASC', 'ID' => 'ASC' ),
+			'suppress_filters'       => true,
+			'update_post_term_cache' => false,
 		) );
-		$pages  = array();
-		foreach ( $posts as $post ) {
+		$posts  = $found->posts;
+		// On a big site the pages that matter most could be missing: the home page, the blog and the shop.
+		$static = 'page' === get_option( 'show_on_front' );
+		foreach ( array( function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'shop' ) : 0, $static ? get_option( 'page_for_posts' ) : 0, $static ? get_option( 'page_on_front' ) : 0 ) as $id ) {
+			$post = (int) $id > 0 ? get_post( (int) $id ) : null;
+			if ( self::is_public_page( $post ) && ! in_array( $post->ID, wp_list_pluck( $posts, 'ID' ), true ) ) {
+				array_unshift( $posts, $post );
+			}
+		}
+		$pages = array();
+		foreach ( array_slice( $posts, 0, self::MAX_PAGES ) as $post ) {
 			$saved   = $fields ? self::saved( $post->ID, $fields ) : array( 'title' => '', 'description' => '' );
 			$pages[] = array(
 				'id'          => $post->ID,
@@ -122,24 +155,27 @@ class MSH_SEO_Page_SEO {
 			'writable'   => (bool) $fields,
 			// MSH suggests nothing on a site where the old words could not be put back.
 			'restores'   => true,
+			// Switched off in this plugin's settings, no description it saves is ever printed.
+			'shows_descriptions' => ! $fields || 'MSH SEO' !== $fields[0] || (bool) get_option( 'msh_seo_enable_meta', true ),
 			'site_name'  => html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ),
+			'total'      => (int) $found->found_posts,
 			'pages'      => $pages,
 		) );
 	}
 
 	/**
-	 * Body: { title?, description?, expect: { title?, description? }, restore? }. An empty string removes what was saved.
+	 * Body: { title?, description?, expect: { title?, description? }, restore?, seo_plugin? }. An empty string removes what was saved.
 	 * `expect` is what MSH saw saved before: when somebody changed it since, nothing is written. Words that are saved already
 	 * are not a change: MSH asks again when it never got the answer.
-	 * `restore`: these are the old words, put them back exactly as they were, also on a page that was taken offline since.
+	 * `restore`: these are the old words, put them back exactly as they were, also on a page that was taken offline since. With
+	 * `seo_plugin` they go into the fields of that plugin: the site may have another one by now, and they are not its words.
 	 */
 	public static function rest_save( $request ) {
-		$body   = $request->get_json_params();
-		$post   = get_post( (int) $request['id'] );
-		$fields = self::fields_for( MSH_SEO_Conflicts::detected() );
+		$body    = $request->get_json_params();
+		$post    = get_post( (int) $request['id'] );
 		$restore = is_array( $body ) && ! empty( $body['restore'] );
-		$public  = $post && 'publish' === $post->post_status && '' === $post->post_password;
-		if ( ! $post || 'page' !== $post->post_type || ( ! $public && ! $restore ) ) {
+		$fields  = $restore && isset( $body['seo_plugin'] ) ? self::fields_named( $body['seo_plugin'] ) : self::fields_for( MSH_SEO_Conflicts::detected() );
+		if ( ! $post || 'page' !== $post->post_type || ( ! $restore && ! self::is_public_page( $post ) ) ) {
 			return new WP_Error( 'msh_no_page', 'There is no public page with this number.', array( 'status' => 404 ) );
 		}
 		if ( ! $fields ) {
@@ -168,9 +204,12 @@ class MSH_SEO_Page_SEO {
 		if ( ! $asked ) {
 			return new WP_Error( 'msh_nothing', 'Send a title or a description.', array( 'status' => 400 ) );
 		}
+		if ( $write && time() - (int) ( $_SERVER['REQUEST_TIME'] ?? time() ) > self::TOO_LATE ) {
+			return new WP_Error( 'msh_too_late', 'This website was too slow. Nothing was saved.', array( 'status' => 409 ) );
+		}
 
 		$print = self::fingerprint( $post );
-		MSH_SEO_Hand_Edit::machine( function () use ( $post, $write, $restore ) {
+		MSH_SEO_Hand_Edit::machine( function () use ( $post, $write, $restore, $before ) {
 			foreach ( $write as $key => $value ) {
 				if ( '' === $value ) {
 					delete_post_meta( $post->ID, $key );
@@ -178,11 +217,9 @@ class MSH_SEO_Page_SEO {
 					update_post_meta( $post->ID, $key, wp_slash( $value ) );
 				}
 				if ( '_msh_seo_description' === $key ) {
-					if ( $restore || '' === $value ) {
-						delete_post_meta( $post->ID, self::APPROVED );
-					} else {
-						update_post_meta( $post->ID, self::APPROVED, md5( $value ) );
-					}
+					// The old words may come back, and are shown then only if they were before.
+					$old = $restore ? $value : $before['description'];
+					self::mark( $post->ID, array_merge( $restore ? array() : array( $value ), self::is_marked( $post->ID, $old ) ? array( $old ) : array() ) );
 				}
 			}
 		} );

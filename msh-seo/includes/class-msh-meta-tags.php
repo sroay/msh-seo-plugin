@@ -17,6 +17,7 @@ class MSH_SEO_Meta_Tags {
     public static function init() {
         add_action( 'wp_head', array( __CLASS__, 'output_meta_tags' ), 1 );
         add_filter( 'document_title_parts', array( __CLASS__, 'filter_document_title' ) );
+        add_filter( 'pre_get_document_title', array( __CLASS__, 'title_over_theme' ), 20 );
 
         // Remove WordPress default canonical to prevent duplicates
         remove_action( 'wp_head', 'rel_canonical' );
@@ -131,28 +132,22 @@ class MSH_SEO_Meta_Tags {
      * Check if a stored description looks garbled (words concatenated without
      * spaces, typically caused by Divi shortcode stripping).
      *
-     * Detects patterns like "BELIEVEWork" or "HarderIntelligent" where a
-     * lowercase letter is immediately followed by an uppercase letter.
+     * Two words stuck together are one run of 13 letters or more with a
+     * capital in the middle, like "HarderIntelligent". Until 1.6.7 the long
+     * word and the capital could be two different words, so a good text with
+     * "SaaS" and "automatically" in it was never shown.
      *
      * @param string $text The description to check.
      * @return bool True if the text appears garbled.
      */
-    private static function is_garbled( $text ) {
-        // Two signals that together indicate garbled Divi output:
-        // 1. lowercase→uppercase transition (e.g. "rI" in "HarderIntelligent")
-        // 2. Long unbroken letter run (13+ chars, e.g. "HarderIntelligent")
-        // Both must be present to avoid false positives on normal text
-        // like "McDonald's" (has transition but no long run) or
-        // "Uncategorized" (has long run but no transition).
-        $has_transition = preg_match_all( '/[a-z][A-Z]/', $text ) >= 1;
-        $has_long_run   = preg_match_all( '/[a-zA-Z]{13,}/', $text ) >= 1;
-        return $has_transition && $has_long_run;
+    public static function is_garbled( $text ) {
+        return 1 === preg_match( '/(?=[a-zA-Z]{13})[a-zA-Z]*[a-z][A-Z]/', $text );
     }
 
     /**
-     * A stored description fit to print. One its owner approved in MSH always is
-     * (1.6.7): "WordPress websites for professionals" has both signs of garbled
-     * text and is not.
+     * A stored description fit to print. One that somebody wrote or approved on
+     * purpose always is (1.6.7), also with a name in it that looks like two words
+     * stuck together.
      *
      * @param int    $post_id The page or post.
      * @param string $text    The stored description.
@@ -162,7 +157,65 @@ class MSH_SEO_Meta_Tags {
         if ( empty( $text ) ) {
             return false;
         }
-        return md5( $text ) === get_post_meta( $post_id, MSH_SEO_Page_SEO::APPROVED, true ) || ! self::is_garbled( $text );
+        return MSH_SEO_Page_SEO::is_marked( $post_id, $text ) || ! self::is_garbled( $text );
+    }
+
+    /** A variable of Yoast SEO (%%title%%) or Rank Math (%title%). "50% off, 20% more" has none. */
+    const VARIABLE = '/%%?([a-z_]+)(\([^)]*\))?%%?/i';
+
+    /**
+     * The saved search title or description of a page, ready to print (1.6.7).
+     *
+     * One imported from Yoast SEO or Rank Math can hold their variables, like
+     * "Plumber in Leeds %%sep%% %%sitename%%", and they were printed as they are.
+     * Those every page has are filled in. With any other in it the words cannot be
+     * used, and the page shows what it shows without them.
+     *
+     * @param int    $post_id The page or post.
+     * @param string $key     _msh_seo_title or _msh_seo_description.
+     * @return string
+     */
+    public static function words( $post_id, $key ) {
+        $text = (string) get_post_meta( $post_id, $key, true );
+        if ( ! preg_match( self::VARIABLE, $text ) ) {
+            return $text;
+        }
+        $known = array(
+            'title'       => get_the_title( $post_id ),
+            'sitename'    => get_bloginfo( 'name' ),
+            'sitedesc'    => get_bloginfo( 'description' ),
+            'sep'         => '-',
+            'page'        => '',
+            'currentyear' => wp_date( 'Y' ),
+        );
+        $open = false;
+        $text = preg_replace_callback(
+            self::VARIABLE,
+            static function ( $m ) use ( $known, &$open ) {
+                $name = strtolower( $m[1] );
+                if ( isset( $m[2] ) || ! isset( $known[ $name ] ) ) {
+                    $open = true;
+                    return '';
+                }
+                return $known[ $name ];
+            },
+            $text
+        );
+        if ( $open ) {
+            return '';
+        }
+        return trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) ), ' -' );
+    }
+
+    /**
+     * The page behind the blog, or 0. WordPress keeps the old choice when the home
+     * page is set back to the latest posts; until 1.6.7 the home page then took the
+     * description and the address of that old page.
+     *
+     * @return int
+     */
+    private static function posts_page_id() {
+        return 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_for_posts' ) : 0;
     }
 
     /**
@@ -192,9 +245,9 @@ class MSH_SEO_Meta_Tags {
         $blog_url    = self::blog_index_url();
 
         // If a static page is set as the posts page, use its meta
-        $posts_page_id = (int) get_option( 'page_for_posts' );
+        $posts_page_id = self::posts_page_id();
         if ( $posts_page_id ) {
-            $page_desc = get_post_meta( $posts_page_id, '_msh_seo_description', true );
+            $page_desc = self::words( $posts_page_id, '_msh_seo_description' );
             // Only use stored description if it's not garbled
             if ( self::is_usable( $posts_page_id, $page_desc ) ) {
                 $description = $page_desc;
@@ -294,9 +347,9 @@ class MSH_SEO_Meta_Tags {
         } elseif ( ! is_paged() && self::shop_page() ) {
             // Only what somebody saved for the shop. Without that, nothing new.
             $shop  = self::shop_page();
-            $words = get_post_meta( $shop->ID, '_msh_seo_description', true );
+            $words = self::words( $shop->ID, '_msh_seo_description' );
             // Written to stand alone, so the site's name is not put behind it again.
-            $own_title = (string) get_post_meta( $shop->ID, '_msh_seo_title', true );
+            $own_title = self::words( $shop->ID, '_msh_seo_title' );
             if ( self::is_usable( $shop->ID, $words ) ) {
                 $description = $words;
             }
@@ -357,7 +410,7 @@ class MSH_SEO_Meta_Tags {
      * @return string
      */
     private static function get_seo_title( $post ) {
-        $seo_title = get_post_meta( $post->ID, '_msh_seo_title', true );
+        $seo_title = self::words( $post->ID, '_msh_seo_title' );
         if ( ! empty( $seo_title ) ) {
             return $seo_title;
         }
@@ -381,7 +434,7 @@ class MSH_SEO_Meta_Tags {
      */
     private static function get_meta_description( $post ) {
         // Check for a stored (manually set or auto-generated) description.
-        $stored_desc = get_post_meta( $post->ID, '_msh_seo_description', true );
+        $stored_desc = self::words( $post->ID, '_msh_seo_description' );
 
         // Use stored description ONLY if it exists and isn't garbled.
         // Garbled descriptions were created by old auto-fix that concatenated
@@ -470,7 +523,7 @@ class MSH_SEO_Meta_Tags {
             // a canonical carries none of it.
             return strtok( get_pagenum_link( $paged, false ), '?' );
         }
-        $posts_page_id = (int) get_option( 'page_for_posts' );
+        $posts_page_id = self::posts_page_id();
         $url           = $posts_page_id ? get_permalink( $posts_page_id ) : '';
         return $url ? $url : home_url( '/' );
     }
@@ -646,21 +699,45 @@ class MSH_SEO_Meta_Tags {
     }
 
     /**
+     * The title saved for the page the visitor is on, or ''.
+     *
+     * The posts page is a page with a saved title too. Until 1.6.6 only its
+     * description was used, and the blog of a site was called "Blog".
+     *
+     * @return string
+     */
+    private static function own_title() {
+        $post = is_singular() || is_home() ? get_queried_object() : self::shop_page();
+        return $post instanceof WP_Post ? self::words( $post->ID, '_msh_seo_title' ) : '';
+    }
+
+    /**
+     * Some themes, Divi for one, answer before WordPress puts a title together, so
+     * filter_document_title() was never asked and a saved title never shown
+     * (1.6.7). Where nobody answered, nothing changes here.
+     *
+     * @param string $title What the theme says, or ''.
+     * @return string
+     */
+    public static function title_over_theme( $title ) {
+        $own = '' === (string) $title ? '' : self::own_title();
+        if ( '' === $own ) {
+            return $title;
+        }
+        $number = max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
+        /* translators: %s: page number */
+        return esc_html( $number > 1 ? $own . ' - ' . sprintf( __( 'Page %s', 'msh-seo' ), $number ) : $own );
+    }
+
+    /**
      * Filter the document title to use MSH SEO title if set.
      *
      * @param array $title_parts The document title parts.
      * @return array
      */
     public static function filter_document_title( $title_parts ) {
-        // The posts page is a page with a saved title too. Until 1.6.6 only its
-        // description was used, and the blog of a site was called "Blog".
-        $post = is_singular() || is_home() ? get_queried_object() : self::shop_page();
-        if ( ! $post instanceof WP_Post ) {
-            return $title_parts;
-        }
-
-        $seo_title = get_post_meta( $post->ID, '_msh_seo_title', true );
-        if ( ! empty( $seo_title ) ) {
+        $seo_title = self::own_title();
+        if ( '' !== $seo_title ) {
             // A SERP title is written to fit Google's ~60 characters on its
             // own. Appending " – Site Name" pushed every one past the cut.
             return array( 'title' => $seo_title ) + array_intersect_key( $title_parts, array( 'page' => 1 ) );

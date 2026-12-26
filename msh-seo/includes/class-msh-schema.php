@@ -156,8 +156,13 @@ class MSH_SEO_Schema {
         $schemas = array();
         $content = $post->post_content;
 
-        // Check for user override.
-        $override = get_post_meta( $post->ID, '_msh_seo_schema_type', true );
+        // Check for user override. The Schema panel saves 'FAQPage', 'HowTo' and 'none'; until 1.6.7 only 'faq' and
+        // 'howto' were known here, so a choice of FAQ took that markup away, and "None" switched nothing off.
+        $override = strtolower( (string) get_post_meta( $post->ID, '_msh_seo_schema_type', true ) );
+        $override = 'faqpage' === $override ? 'faq' : $override;
+        if ( 'none' === $override ) {
+            return array();
+        }
 
         // MSH's content pipeline writes its own FAQPage JSON-LD into the post
         // body. A second FAQPage here made every such post carry two, which
@@ -176,12 +181,12 @@ class MSH_SEO_Schema {
             if ( $howto ) {
                 $schemas[] = $howto;
             }
-        } elseif ( ! empty( $override ) && 'none' !== $override ) {
+        } elseif ( ! empty( $override ) ) {
             // A specific override that is not faq/howto — fall through to article.
         }
 
-        // Auto-detect only when there is no override (or override is empty / "none").
-        if ( empty( $schemas ) && ( empty( $override ) || 'none' === $override ) ) {
+        // Auto-detect only when there is no override.
+        if ( empty( $schemas ) && empty( $override ) ) {
             $faq_items   = self::extract_faq_items( $content );
             $howto_steps = self::extract_howto_steps( $content );
 
@@ -196,7 +201,7 @@ class MSH_SEO_Schema {
 
         // A page of the site is a page, not an article. Pages MSH wrote itself keep theirs, and so does a page
         // whose owner chose Article or BlogPosting in the Schema panel.
-        $chosen    = in_array( strtolower( (string) $override ), array( 'article', 'blogposting' ), true );
+        $chosen    = in_array( $override, array( 'article', 'blogposting' ), true );
         $is_page   = 'page' === $post->post_type && ! $chosen && '' === (string) get_post_meta( $post->ID, MSH_SEO_Content::META_ID, true );
         $schemas[] = $is_page ? self::get_page_schema( $post ) : self::get_article_schema( $post );
 
@@ -219,7 +224,7 @@ class MSH_SEO_Schema {
         $kind  = MSH_SEO_Page_Types::detect_page_type( $post->ID );
         $url   = esc_url( get_permalink( $post ) );
         $home  = esc_url( home_url( '/' ) );
-        $title = get_post_meta( $post->ID, '_msh_seo_title', true );
+        $title = MSH_SEO_Meta_Tags::words( $post->ID, '_msh_seo_title' );
 
         $schema = array(
             '@type'        => $types[ $kind ] ?? 'WebPage',
@@ -233,7 +238,7 @@ class MSH_SEO_Schema {
         if ( in_array( $kind, array( 'homepage', 'about_page', 'contact_page' ), true ) ) {
             $schema['about'] = array( '@id' => $home . '#organization' );
         }
-        $description = get_post_meta( $post->ID, '_msh_seo_description', true );
+        $description = MSH_SEO_Meta_Tags::words( $post->ID, '_msh_seo_description' );
         if ( $description ) {
             $schema['description'] = wp_strip_all_tags( $description );
         }
@@ -314,7 +319,7 @@ class MSH_SEO_Schema {
         }
 
         // Description from SEO meta or excerpt.
-        $description = get_post_meta( $post->ID, '_msh_seo_description', true );
+        $description = MSH_SEO_Meta_Tags::words( $post->ID, '_msh_seo_description' );
         if ( empty( $description ) ) {
             $description = get_the_excerpt( $post );
         }
