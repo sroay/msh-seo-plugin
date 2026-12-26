@@ -17,6 +17,7 @@ class MSH_SEO_Meta_Tags {
     public static function init() {
         add_action( 'wp_head', array( __CLASS__, 'output_meta_tags' ), 1 );
         add_filter( 'document_title_parts', array( __CLASS__, 'filter_document_title' ) );
+        add_filter( 'pre_get_document_title', array( __CLASS__, 'title_over_theme' ), 20 );
 
         // Remove WordPress default canonical to prevent duplicates
         remove_action( 'wp_head', 'rel_canonical' );
@@ -131,22 +132,120 @@ class MSH_SEO_Meta_Tags {
      * Check if a stored description looks garbled (words concatenated without
      * spaces, typically caused by Divi shortcode stripping).
      *
-     * Detects patterns like "BELIEVEWork" or "HarderIntelligent" where a
-     * lowercase letter is immediately followed by an uppercase letter.
+     * Two words stuck together are one run of 13 letters or more with a
+     * capital in the middle, like "HarderIntelligent". Until 1.6.7 the long
+     * word and the capital could be two different words, so a good text with
+     * "SaaS" and "automatically" in it was never shown.
      *
      * @param string $text The description to check.
      * @return bool True if the text appears garbled.
      */
-    private static function is_garbled( $text ) {
-        // Two signals that together indicate garbled Divi output:
-        // 1. lowercase→uppercase transition (e.g. "rI" in "HarderIntelligent")
-        // 2. Long unbroken letter run (13+ chars, e.g. "HarderIntelligent")
-        // Both must be present to avoid false positives on normal text
-        // like "McDonald's" (has transition but no long run) or
-        // "Uncategorized" (has long run but no transition).
-        $has_transition = preg_match_all( '/[a-z][A-Z]/', $text ) >= 1;
-        $has_long_run   = preg_match_all( '/[a-zA-Z]{13,}/', $text ) >= 1;
-        return $has_transition && $has_long_run;
+    public static function is_garbled( $text ) {
+        return 1 === preg_match( '/(?=[a-zA-Z]{13})[a-zA-Z]*[a-z][A-Z]/', $text );
+    }
+
+    /**
+     * A stored description fit to print. One that somebody wrote or approved on
+     * purpose always is (1.6.7), also with a name in it that looks like two words
+     * stuck together. Texts from before 1.6.7 have no mark, but since 1.5.11 the
+     * plugin remembers on which pages a person wrote the search words.
+     *
+     * @param int    $post_id The page or post.
+     * @param string $text    The stored description, with its variables filled in.
+     * @return bool
+     */
+    public static function is_usable( $post_id, $text ) {
+        if ( empty( $text ) ) {
+            return false;
+        }
+        return ! self::is_garbled( $text )
+            || MSH_SEO_Page_SEO::is_marked( $post_id, (string) get_post_meta( $post_id, '_msh_seo_description', true ) )
+            || '' !== (string) get_post_meta( $post_id, '_msh_seo_hand_edited_at', true );
+    }
+
+    /**
+     * A variable of Yoast SEO (%%title%%), Rank Math (%title%) or All in One SEO
+     * (#post_title). "50% off, 20% more" and "#leeds" have none.
+     */
+    const VARIABLE = '/%%?([a-z_]+)(\([^)]*\))?%%?|#(post_title|site_title|separator_sa|tagline|current_(?:year|month|day|date)|page_number|post_(?:content|excerpt_only|excerpt|date|day|month|year|link)|permalink|author_(?:name|first_name|last_name|bio|link|url)|categories|category_title|category_description|category|taxonomy_(?:title|description)|parent_title|(?:custom_field|tax_name)-[\w-]+)(?![\w-])/i';
+
+    /**
+     * The saved search title or description of a page, ready to print (1.6.7).
+     *
+     * One imported from another SEO plugin can hold its variables, like "Plumber
+     * in Leeds %%sep%% %%sitename%%", and they were printed as they are.
+     * Those every page has are filled in. With any other in it the words cannot be
+     * used, and the page shows what it shows without them.
+     *
+     * @param int    $post_id The page or post.
+     * @param string $key     _msh_seo_title or _msh_seo_description.
+     * @return string
+     */
+    public static function words( $post_id, $key ) {
+        $text = trim( (string) get_post_meta( $post_id, $key, true ) );
+        preg_match_all( self::VARIABLE, $text, $found );
+        // "#tagline" or "#category" alone is a hashtag. All in One SEO's own titles have a code like #site_title beside it.
+        if ( ! preg_grep( '/^%|_/', $found[0] ) ) {
+            return $text;
+        }
+        $known = array(
+            'title'        => get_the_title( $post_id ),
+            'post_title'   => get_the_title( $post_id ),
+            'sitename'     => get_bloginfo( 'name' ),
+            'site_title'   => get_bloginfo( 'name' ),
+            'sitedesc'     => get_bloginfo( 'description' ),
+            'tagline'      => get_bloginfo( 'description' ),
+            'sep'          => '-',
+            'separator_sa' => '-',
+            'page'         => '',
+            'page_number'  => '',
+            'currentyear'  => wp_date( 'Y' ),
+            'current_year' => wp_date( 'Y' ),
+        );
+        $open = false;
+        $text = preg_replace_callback(
+            self::VARIABLE,
+            static function ( $m ) use ( $known, &$open ) {
+                $name = strtolower( empty( $m[3] ) ? $m[1] : $m[3] );
+                if ( ! empty( $m[2] ) || ! isset( $known[ $name ] ) ) {
+                    $open = true;
+                    return '';
+                }
+                return $known[ $name ];
+            },
+            $text
+        );
+        if ( $open ) {
+            return '';
+        }
+        return trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) ), ' -' );
+    }
+
+    /**
+     * The page behind the blog, or 0. WordPress keeps the old choice when the home
+     * page is set back to the latest posts; until 1.6.7 the home page then took the
+     * description and the address of that old page.
+     *
+     * @return int
+     */
+    private static function posts_page_id() {
+        return 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_for_posts' ) : 0;
+    }
+
+    /**
+     * The page behind the WooCommerce shop, or null when this is another page.
+     * WordPress shows the shop as a list of products, so the page's own search
+     * title and description never reached it (1.6.7).
+     *
+     * @return WP_Post|null
+     */
+    private static function shop_page() {
+        if ( ! function_exists( 'is_shop' ) || ! function_exists( 'wc_get_page_id' ) || ! is_shop() || is_search() ) {
+            return null;
+        }
+        $id   = (int) wc_get_page_id( 'shop' );
+        $page = $id > 0 ? get_post( $id ) : null;
+        return $page instanceof WP_Post ? $page : null;
     }
 
     /**
@@ -160,11 +259,11 @@ class MSH_SEO_Meta_Tags {
         $blog_url    = self::blog_index_url();
 
         // If a static page is set as the posts page, use its meta
-        $posts_page_id = (int) get_option( 'page_for_posts' );
+        $posts_page_id = self::posts_page_id();
         if ( $posts_page_id ) {
-            $page_desc = get_post_meta( $posts_page_id, '_msh_seo_description', true );
+            $page_desc = self::words( $posts_page_id, '_msh_seo_description' );
             // Only use stored description if it's not garbled
-            if ( ! empty( $page_desc ) && ! self::is_garbled( $page_desc ) ) {
+            if ( self::is_usable( $posts_page_id, $page_desc ) ) {
                 $description = $page_desc;
             }
         }
@@ -227,6 +326,7 @@ class MSH_SEO_Meta_Tags {
         $title       = '';
         $description = '';
         $canonical   = '';
+        $own_title   = '';
 
         if ( is_category() ) {
             $cat         = get_queried_object();
@@ -238,7 +338,8 @@ class MSH_SEO_Meta_Tags {
             $title       = $tag->name;
             $description = ! empty( $tag->description ) ? $tag->description : sprintf( 'Articles tagged with %s on %s.', $tag->name, $site_name );
             $canonical   = get_tag_link( $tag->term_id );
-        } elseif ( is_author() ) {
+        } elseif ( is_author() && is_object( get_queried_object() ) ) {
+            // Not always a WP_User: plugins for guest authors have their own. An address of nobody has none.
             $author      = get_queried_object();
             $title       = $author->display_name;
             $description = sprintf( 'Articles by %s on %s.', $author->display_name, $site_name );
@@ -258,6 +359,15 @@ class MSH_SEO_Meta_Tags {
             $title       = MSH_SEO_Locations::hub_title();
             $description = MSH_SEO_Locations::hub_description();
             $canonical   = MSH_SEO_Locations::hub_url();
+        } elseif ( ! is_paged() && self::shop_page() ) {
+            // Only what somebody saved for the shop. Without that, nothing new.
+            $shop  = self::shop_page();
+            $words = self::words( $shop->ID, '_msh_seo_description' );
+            // Written to stand alone, so the site's name is not put behind it again.
+            $own_title = self::words( $shop->ID, '_msh_seo_title' );
+            if ( self::is_usable( $shop->ID, $words ) ) {
+                $description = $words;
+            }
         }
 
         // Trim description
@@ -281,7 +391,7 @@ class MSH_SEO_Meta_Tags {
         }
 
         // OG tags
-        $og_title = ! empty( $title ) ? $title . ' - ' . $site_name : $site_name;
+        $og_title = '' !== $own_title ? $own_title : ( ! empty( $title ) ? $title . ' - ' . $site_name : $site_name );
         printf( '<meta property="og:title" content="%s" />' . "\n", esc_attr( $og_title ) );
         if ( $description ) {
             printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $description ) );
@@ -315,7 +425,7 @@ class MSH_SEO_Meta_Tags {
      * @return string
      */
     private static function get_seo_title( $post ) {
-        $seo_title = get_post_meta( $post->ID, '_msh_seo_title', true );
+        $seo_title = self::words( $post->ID, '_msh_seo_title' );
         if ( ! empty( $seo_title ) ) {
             return $seo_title;
         }
@@ -339,12 +449,12 @@ class MSH_SEO_Meta_Tags {
      */
     private static function get_meta_description( $post ) {
         // Check for a stored (manually set or auto-generated) description.
-        $stored_desc = get_post_meta( $post->ID, '_msh_seo_description', true );
+        $stored_desc = self::words( $post->ID, '_msh_seo_description' );
 
         // Use stored description ONLY if it exists and isn't garbled.
         // Garbled descriptions were created by old auto-fix that concatenated
         // words when stripping Divi shortcodes (e.g. "BELIEVEWork").
-        if ( ! empty( $stored_desc ) && ! self::is_garbled( $stored_desc ) ) {
+        if ( self::is_usable( $post->ID, $stored_desc ) ) {
             // Stored description is clean — use it directly (it's already plain text).
             $desc = self::trim_description( $stored_desc );
             return $desc;
@@ -428,7 +538,7 @@ class MSH_SEO_Meta_Tags {
             // a canonical carries none of it.
             return strtok( get_pagenum_link( $paged, false ), '?' );
         }
-        $posts_page_id = (int) get_option( 'page_for_posts' );
+        $posts_page_id = self::posts_page_id();
         $url           = $posts_page_id ? get_permalink( $posts_page_id ) : '';
         return $url ? $url : home_url( '/' );
     }
@@ -604,21 +714,58 @@ class MSH_SEO_Meta_Tags {
     }
 
     /**
+     * The title saved for the page the visitor is on, or ''.
+     *
+     * The posts page is a page with a saved title too. Until 1.6.6 only its
+     * description was used, and the blog of a site was called "Blog".
+     *
+     * @return string
+     */
+    private static function own_title() {
+        $post = is_singular() || is_home() ? get_queried_object() : self::shop_page();
+        return $post instanceof WP_Post ? self::words( $post->ID, '_msh_seo_title' ) : '';
+    }
+
+    /**
+     * Some themes, Divi for one, answer before WordPress puts a title together, so
+     * filter_document_title() was never asked and a saved title never shown
+     * (1.6.7). Where nobody answered, nothing changes here. A title without the
+     * page's name in it is no theme's: a plugin shows many things on one page then,
+     * a house or an event each, and gives every one a title of its own.
+     *
+     * @param string $title What the theme says, or ''.
+     * @return string
+     */
+    public static function title_over_theme( $title ) {
+        $own = '' === (string) $title ? '' : self::own_title();
+        if ( '' === $own ) {
+            return $title;
+        }
+        if ( is_singular() && ! is_front_page() ) {
+            $name = self::letters( (string) single_post_title( '', false ) );
+            if ( '' !== $name && false === strpos( self::letters( $title ), $name ) ) {
+                return $title;
+            }
+        }
+        $number = max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
+        /* translators: %s: page number */
+        return esc_html( $number > 1 ? $own . ' - ' . sprintf( __( 'Page %s', 'default' ), $number ) : $own ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WordPress' own sentence, which it has in every language.
+    }
+
+    /** Letters and figures only: themes turn quotes and dashes into others. */
+    private static function letters( $text ) {
+        return (string) preg_replace( '/[^\p{L}\p{N}]+/u', '', mb_strtolower( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ), 'UTF-8' ) );
+    }
+
+    /**
      * Filter the document title to use MSH SEO title if set.
      *
      * @param array $title_parts The document title parts.
      * @return array
      */
     public static function filter_document_title( $title_parts ) {
-        // The posts page is a page with a saved title too. Until 1.6.6 only its
-        // description was used, and the blog of a site was called "Blog".
-        $post = is_singular() || is_home() ? get_queried_object() : null;
-        if ( ! $post instanceof WP_Post ) {
-            return $title_parts;
-        }
-
-        $seo_title = get_post_meta( $post->ID, '_msh_seo_title', true );
-        if ( ! empty( $seo_title ) ) {
+        $seo_title = self::own_title();
+        if ( '' !== $seo_title ) {
             // A SERP title is written to fit Google's ~60 characters on its
             // own. Appending " – Site Name" pushed every one past the cut.
             return array( 'title' => $seo_title ) + array_intersect_key( $title_parts, array( 'page' => 1 ) );
