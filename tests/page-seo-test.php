@@ -61,6 +61,13 @@ foreach ( array(
 	'Cakes %customfield(x)%'                => '',
 	'50% off, 20% more -'                   => '50% off, 20% more -',
 	'Plain - words'                         => 'Plain - words',
+	// All in One SEO's codes, and hashtags that look like some of them.
+	'#post_title #separator_sa #tagline'    => "Baker\u{2019}s bread",
+	'#site_title #category'                 => '',
+	'Shop our #categories'                  => 'Shop our #categories',
+	'New mugs. #ceramics #tagline'          => 'New mugs. #ceramics #tagline',
+	// A box somebody emptied with the space bar.
+	' '                                     => '',
 	''                                      => '',
 ) as $raw => $shown ) {
 	$meta['_msh_seo_title'] = $raw;

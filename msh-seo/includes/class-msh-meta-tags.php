@@ -182,8 +182,10 @@ class MSH_SEO_Meta_Tags {
      * @return string
      */
     public static function words( $post_id, $key ) {
-        $text = (string) get_post_meta( $post_id, $key, true );
-        if ( ! preg_match( self::VARIABLE, $text ) ) {
+        $text = trim( (string) get_post_meta( $post_id, $key, true ) );
+        preg_match_all( self::VARIABLE, $text, $found );
+        // "#tagline" or "#category" alone is a hashtag. All in One SEO's own titles have a code like #site_title beside it.
+        if ( ! preg_grep( '/^%|_/', $found[0] ) ) {
             return $text;
         }
         $known = array(
@@ -336,7 +338,8 @@ class MSH_SEO_Meta_Tags {
             $title       = $tag->name;
             $description = ! empty( $tag->description ) ? $tag->description : sprintf( 'Articles tagged with %s on %s.', $tag->name, $site_name );
             $canonical   = get_tag_link( $tag->term_id );
-        } elseif ( is_author() && get_queried_object() instanceof WP_User ) {
+        } elseif ( is_author() && is_object( get_queried_object() ) ) {
+            // Not always a WP_User: plugins for guest authors have their own. An address of nobody has none.
             $author      = get_queried_object();
             $title       = $author->display_name;
             $description = sprintf( 'Articles by %s on %s.', $author->display_name, $site_name );

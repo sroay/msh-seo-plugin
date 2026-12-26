@@ -118,6 +118,7 @@ class MSH_SEO_Page_SEO {
 	}
 
 	public static function rest_list() {
+		global $wpdb;
 		$fields = self::fields_for( MSH_SEO_Conflicts::detected() );
 		$found  = new WP_Query( array(
 			'post_type'              => 'page',
@@ -159,6 +160,8 @@ class MSH_SEO_Page_SEO {
 			'shows_descriptions' => ! $fields || 'MSH SEO' !== $fields[0] || (bool) get_option( 'msh_seo_enable_meta', true ),
 			'site_name'  => html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ),
 			'total'      => (int) $found->found_posts,
+			// A page with a higher number is made later: it can be a copy of another one, with MSH's words in it.
+			'newest'     => (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts}" ), // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			'pages'      => $pages,
 		) );
 	}
