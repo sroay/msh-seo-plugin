@@ -185,7 +185,7 @@ Privacy Policy: https://marketingsohigh.com/privacy
 * Undo for main pages: the old search title and description go back exactly as they were, however long, and with the variables Yoast SEO and Rank Math use. It also works on a page that was taken offline since, and on a site that has another SEO plugin by now.
 * Fixed: a good description could be taken for garbled text when it had a name like "SaaS" or "WordPress" and a long word like "automatically" in it. It was then not shown, and "Auto-Generate All" would have replaced it. What you write yourself is now always shown.
 * Fixed: themes that write their own title, like Divi, hid the search title saved for a page or post.
-* Fixed: search titles imported from Yoast SEO or Rank Math could show "%%sep%% %%sitename%%". The page's name, the site's name and the like are now filled in.
+* Fixed: search titles imported from Yoast SEO, Rank Math or All in One SEO could show codes like "%%sep%% %%sitename%%". The page's name, the site's name and the like are now filled in.
 * Fixed: the search title and description saved for your WooCommerce shop page were not used.
 * Fixed: a home page with your latest posts could take the description and the address of a page that used to be the blog.
 * Fixed: in the Schema panel, "FAQ Page" and "How-To" now add that markup, and "None" switches the page's markup off. A page set to Article was marked up as a WebPage in 1.6.6.

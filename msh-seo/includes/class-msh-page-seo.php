@@ -223,6 +223,9 @@ class MSH_SEO_Page_SEO {
 				}
 			}
 		} );
+		if ( $write && 'Yoast SEO' === $fields[0] && ! in_array( 'Yoast SEO', MSH_SEO_Conflicts::detected(), true ) ) {
+			self::forget_yoast_copy( $post->ID );
+		}
 		self::forget_cached_copy( $post );
 
 		return rest_ensure_response( array(
@@ -232,6 +235,20 @@ class MSH_SEO_Page_SEO {
 			'after'          => self::saved( $post->ID, $fields ),
 			'page_untouched' => self::fingerprint( get_post( $post->ID ) ) === $print,
 		) );
+	}
+
+	/**
+	 * Yoast prints from a table of its own and keeps it up to date only while it is on. Switched on again, it would print the
+	 * words that were taken back. Without the page's line in it, Yoast makes a new one from the fields.
+	 */
+	private static function forget_yoast_copy( $post_id ) {
+		global $wpdb;
+		$table = $wpdb->prefix . 'yoast_indexable';
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- another plugin's table, and that plugin is off.
+		if ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
+			$wpdb->delete( $table, array( 'object_id' => $post_id, 'object_type' => 'post' ), array( '%d', '%s' ) );
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery
 	}
 
 	/** Page caches clear a page when it is saved. It is not saved here, so they are told. */

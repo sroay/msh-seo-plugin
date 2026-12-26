@@ -375,7 +375,7 @@ class MSH_SEO_Schema {
      */
     private static function get_faq_schema( WP_Post $post, $items = null ) {
         if ( null === $items ) {
-            $items = self::extract_faq_items( $post->post_content );
+            $items = self::extract_faq_items( self::without_block_marks( $post ) );
         }
 
         if ( empty( $items ) ) {
@@ -410,7 +410,7 @@ class MSH_SEO_Schema {
      */
     private static function get_howto_schema( WP_Post $post, $steps = null ) {
         if ( null === $steps ) {
-            $steps = self::extract_howto_steps( $post->post_content );
+            $steps = self::extract_howto_steps( self::without_block_marks( $post ) );
         }
 
         if ( empty( $steps ) ) {
@@ -656,6 +656,11 @@ class MSH_SEO_Schema {
 
         $url = wp_get_attachment_image_url( $thumb_id, 'full' );
         return $url ? $url : false;
+    }
+
+    /** The block editor puts a comment between a heading and the text below it, and the two were never seen as one question. */
+    private static function without_block_marks( WP_Post $post ) {
+        return (string) preg_replace( '/<!--.*?-->/s', '', $post->post_content );
     }
 
     /**

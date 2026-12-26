@@ -147,27 +147,33 @@ class MSH_SEO_Meta_Tags {
     /**
      * A stored description fit to print. One that somebody wrote or approved on
      * purpose always is (1.6.7), also with a name in it that looks like two words
-     * stuck together.
+     * stuck together. Texts from before 1.6.7 have no mark, but since 1.5.11 the
+     * plugin remembers on which pages a person wrote the search words.
      *
      * @param int    $post_id The page or post.
-     * @param string $text    The stored description.
+     * @param string $text    The stored description, with its variables filled in.
      * @return bool
      */
     public static function is_usable( $post_id, $text ) {
         if ( empty( $text ) ) {
             return false;
         }
-        return MSH_SEO_Page_SEO::is_marked( $post_id, $text ) || ! self::is_garbled( $text );
+        return ! self::is_garbled( $text )
+            || MSH_SEO_Page_SEO::is_marked( $post_id, (string) get_post_meta( $post_id, '_msh_seo_description', true ) )
+            || '' !== (string) get_post_meta( $post_id, '_msh_seo_hand_edited_at', true );
     }
 
-    /** A variable of Yoast SEO (%%title%%) or Rank Math (%title%). "50% off, 20% more" has none. */
-    const VARIABLE = '/%%?([a-z_]+)(\([^)]*\))?%%?/i';
+    /**
+     * A variable of Yoast SEO (%%title%%), Rank Math (%title%) or All in One SEO
+     * (#post_title). "50% off, 20% more" and "#leeds" have none.
+     */
+    const VARIABLE = '/%%?([a-z_]+)(\([^)]*\))?%%?|#(post_title|site_title|separator_sa|tagline|current_(?:year|month|day|date)|page_number|post_(?:content|excerpt_only|excerpt|date|day|month|year|link)|permalink|author_(?:name|first_name|last_name|bio|link|url)|categories|category_title|category_description|category|taxonomy_(?:title|description)|parent_title|(?:custom_field|tax_name)-[\w-]+)(?![\w-])/i';
 
     /**
      * The saved search title or description of a page, ready to print (1.6.7).
      *
-     * One imported from Yoast SEO or Rank Math can hold their variables, like
-     * "Plumber in Leeds %%sep%% %%sitename%%", and they were printed as they are.
+     * One imported from another SEO plugin can hold its variables, like "Plumber
+     * in Leeds %%sep%% %%sitename%%", and they were printed as they are.
      * Those every page has are filled in. With any other in it the words cannot be
      * used, and the page shows what it shows without them.
      *
@@ -181,19 +187,25 @@ class MSH_SEO_Meta_Tags {
             return $text;
         }
         $known = array(
-            'title'       => get_the_title( $post_id ),
-            'sitename'    => get_bloginfo( 'name' ),
-            'sitedesc'    => get_bloginfo( 'description' ),
-            'sep'         => '-',
-            'page'        => '',
-            'currentyear' => wp_date( 'Y' ),
+            'title'        => get_the_title( $post_id ),
+            'post_title'   => get_the_title( $post_id ),
+            'sitename'     => get_bloginfo( 'name' ),
+            'site_title'   => get_bloginfo( 'name' ),
+            'sitedesc'     => get_bloginfo( 'description' ),
+            'tagline'      => get_bloginfo( 'description' ),
+            'sep'          => '-',
+            'separator_sa' => '-',
+            'page'         => '',
+            'page_number'  => '',
+            'currentyear'  => wp_date( 'Y' ),
+            'current_year' => wp_date( 'Y' ),
         );
         $open = false;
         $text = preg_replace_callback(
             self::VARIABLE,
             static function ( $m ) use ( $known, &$open ) {
-                $name = strtolower( $m[1] );
-                if ( isset( $m[2] ) || ! isset( $known[ $name ] ) ) {
+                $name = strtolower( empty( $m[3] ) ? $m[1] : $m[3] );
+                if ( ! empty( $m[2] ) || ! isset( $known[ $name ] ) ) {
                     $open = true;
                     return '';
                 }
@@ -324,7 +336,7 @@ class MSH_SEO_Meta_Tags {
             $title       = $tag->name;
             $description = ! empty( $tag->description ) ? $tag->description : sprintf( 'Articles tagged with %s on %s.', $tag->name, $site_name );
             $canonical   = get_tag_link( $tag->term_id );
-        } elseif ( is_author() ) {
+        } elseif ( is_author() && get_queried_object() instanceof WP_User ) {
             $author      = get_queried_object();
             $title       = $author->display_name;
             $description = sprintf( 'Articles by %s on %s.', $author->display_name, $site_name );
@@ -714,7 +726,9 @@ class MSH_SEO_Meta_Tags {
     /**
      * Some themes, Divi for one, answer before WordPress puts a title together, so
      * filter_document_title() was never asked and a saved title never shown
-     * (1.6.7). Where nobody answered, nothing changes here.
+     * (1.6.7). Where nobody answered, nothing changes here. A title without the
+     * page's name in it is no theme's: a plugin shows many things on one page then,
+     * a house or an event each, and gives every one a title of its own.
      *
      * @param string $title What the theme says, or ''.
      * @return string
@@ -724,9 +738,20 @@ class MSH_SEO_Meta_Tags {
         if ( '' === $own ) {
             return $title;
         }
+        if ( is_singular() && ! is_front_page() ) {
+            $name = self::letters( (string) single_post_title( '', false ) );
+            if ( '' !== $name && false === strpos( self::letters( $title ), $name ) ) {
+                return $title;
+            }
+        }
         $number = max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
         /* translators: %s: page number */
-        return esc_html( $number > 1 ? $own . ' - ' . sprintf( __( 'Page %s', 'msh-seo' ), $number ) : $own );
+        return esc_html( $number > 1 ? $own . ' - ' . sprintf( __( 'Page %s', 'default' ), $number ) : $own ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WordPress' own sentence, which it has in every language.
+    }
+
+    /** Letters and figures only: themes turn quotes and dashes into others. */
+    private static function letters( $text ) {
+        return (string) preg_replace( '/[^\p{L}\p{N}]+/u', '', mb_strtolower( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ), 'UTF-8' ) );
     }
 
     /**
