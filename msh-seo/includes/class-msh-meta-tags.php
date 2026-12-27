@@ -182,15 +182,43 @@ class MSH_SEO_Meta_Tags {
      * @return string
      */
     public static function words( $post_id, $key ) {
-        $text = trim( (string) get_post_meta( $post_id, $key, true ) );
+        return self::filled( (string) get_post_meta( $post_id, $key, true ), get_the_title( $post_id ) );
+    }
+
+    /**
+     * The same for a product category (1.7.0).
+     *
+     * @param WP_Term $term The category.
+     * @param string  $key  _msh_seo_title or _msh_seo_description.
+     * @return string
+     */
+    private static function category_words( $term, $key ) {
+        return self::filled( (string) get_term_meta( $term->term_id, $key, true ), $term->name );
+    }
+
+    /** The product category the visitor is on, or null. Its second page lists other products, so it is another one. */
+    private static function product_category() {
+        $term = is_tax( 'product_cat' ) && ! is_paged() ? get_queried_object() : null;
+        return $term instanceof WP_Term ? $term : null;
+    }
+
+    /**
+     * Saved words with their variables filled in, or '' when one of them is not known.
+     *
+     * @param string $text The words as they are saved.
+     * @param string $name The name of the page or category.
+     * @return string
+     */
+    private static function filled( $text, $name ) {
+        $text = trim( $text );
         preg_match_all( self::VARIABLE, $text, $found );
         // "#tagline" or "#category" alone is a hashtag. All in One SEO's own titles have a code like #site_title beside it.
         if ( ! preg_grep( '/^%|_/', $found[0] ) ) {
             return $text;
         }
         $known = array(
-            'title'        => get_the_title( $post_id ),
-            'post_title'   => get_the_title( $post_id ),
+            'title'        => $name,
+            'post_title'   => $name,
             'sitename'     => get_bloginfo( 'name' ),
             'site_title'   => get_bloginfo( 'name' ),
             'sitedesc'     => get_bloginfo( 'description' ),
@@ -368,6 +396,10 @@ class MSH_SEO_Meta_Tags {
             if ( self::is_usable( $shop->ID, $words ) ) {
                 $description = $words;
             }
+        } elseif ( self::product_category() ) {
+            // Only what its owner approved in MSH. Without that, nothing new.
+            $own_title   = self::category_words( self::product_category(), '_msh_seo_title' );
+            $description = self::category_words( self::product_category(), '_msh_seo_description' );
         }
 
         // Trim description
@@ -722,6 +754,9 @@ class MSH_SEO_Meta_Tags {
      * @return string
      */
     private static function own_title() {
+        if ( self::product_category() ) {
+            return self::category_words( self::product_category(), '_msh_seo_title' );
+        }
         $post = is_singular() || is_home() ? get_queried_object() : self::shop_page();
         return $post instanceof WP_Post ? self::words( $post->ID, '_msh_seo_title' ) : '';
     }

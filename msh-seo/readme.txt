@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.7
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -181,6 +181,9 @@ Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
 
+= 1.7.0 =
+* New: WooCommerce shops. MSH can suggest a search title and description for your products and product categories too, and sets them after you approve. The product itself, its text, price and picture are never changed, and one press brings the old words back. Works with this plugin alone, with Yoast SEO and with Rank Math.
+
 = 1.6.7 =
 * Undo for main pages: the old search title and description go back exactly as they were, however long, and with the variables Yoast SEO and Rank Math use. It also works on a page that was taken offline since, and on a site that has another SEO plugin by now.
 * Fixed: a good description could be taken for garbled text when it had a name like "SaaS" or "WordPress" and a long word like "automatically" in it. It was then not shown, and "Auto-Generate All" would have replaced it. What you write yourself is now always shown.
@@ -294,6 +297,9 @@ Privacy Policy: https://marketingsohigh.com/privacy
 For releases before 1.3.0, see [changelog.txt](https://plugins.svn.wordpress.org/msh-seo/trunk/changelog.txt).
 
 == Upgrade Notice ==
+
+= 1.7.0 =
+Products and product categories of a WooCommerce shop can get search titles and descriptions after you approve them.
 
 = 1.6.7 =
 The search titles and descriptions you save are shown, also on Divi and on the shop page, and what MSH changed can be put back exactly.
