@@ -440,7 +440,14 @@ class MSH_SEO_Hubs {
 			if ( isset( $now['run'] ) && $now['run'] === $run ) {
 				return self::no( 'msh_hub_old', 'How it was before this hub is not kept any more: only the last ' . self::KEEP . ' changes are. Put the hub page in the bin in WordPress to take it off.' );
 			}
-			return rest_ensure_response( array( 'already' => true ) + self::report() );
+			$left = array();
+			foreach ( array_keys( self::merges() ) as $from ) {
+				$was = get_post_status( $from );
+				if ( ! $was || 'trash' === $was ) {
+					$left[] = (int) $from;
+				}
+			}
+			return rest_ensure_response( array( 'already' => true, 'gone' => $left ) + self::report() );
 		}
 		$now    = self::state();
 		if ( self::is_other_site( self::site_in( $b ), self::own_page() ) ) {
