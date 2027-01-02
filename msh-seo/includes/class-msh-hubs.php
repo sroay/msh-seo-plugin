@@ -148,6 +148,9 @@ class MSH_SEO_Hubs {
 				continue;
 			}
 			$who = self::holder_of( $try, $own ? $own->ID : 0 );
+			if ( null === $who && self::rule_on( self::page_address( $try ) ) ) {
+				$who = __( 'a redirect', 'msh-seo' );
+			}
 			if ( null === $who ) {
 				$slug = $try;
 				break;
