@@ -27,6 +27,7 @@ class MSH_SEO_Hubs {
 	const BEFORE    = 'msh_seo_hub_before';
 	const META_KEY  = '_msh_hub';
 	const META_HASH = '_msh_hub_hash';
+	const META_SITE = '_msh_hub_site';
 	const KEEP      = 10;
 
 	public static function init() {
@@ -37,6 +38,8 @@ class MSH_SEO_Hubs {
 		add_action( 'pre_get_posts', array( __CLASS__, 'leave_out_merged' ) );
 		add_filter( 'wp_sitemaps_posts_query_args', array( __CLASS__, 'leave_out_of_sitemap' ) );
 		add_filter( 'wpseo_exclude_from_sitemap_by_post_ids', array( __CLASS__, 'add_merged_ids' ) );
+		add_filter( 'aioseo_sitemap_exclude_posts', array( __CLASS__, 'add_merged_ids' ) );
+		add_filter( 'rank_math/sitemap/entry', array( __CLASS__, 'leave_out_entry' ), 10, 3 );
 	}
 
 	public static function register_routes() {
@@ -60,7 +63,7 @@ class MSH_SEO_Hubs {
 
 	/* ---- What is stored ---- */
 
-	/** @return array { run, page_id, title, topics{name:page id}, posts{id:[topic,[ids]]}, merges{old id:new id}, menu } or empty. */
+	/** @return array { run, site, page_id, title, topics{name:page id}, posts{id:[topic,[ids]]}, merges{old id:new id}, paths{old path:old id}, menu } or empty. */
 	public static function state() {
 		$s = get_option( self::OPTION, array() );
 		return is_array( $s ) ? $s : array();
@@ -97,6 +100,17 @@ class MSH_SEO_Hubs {
 
 	private static function is_edited( $post ) {
 		return (string) get_post_meta( $post->ID, self::META_HASH, true ) !== self::page_hash( $post );
+	}
+
+	/** One WordPress, two websites in MSH: the hub belongs to the one that made it. */
+	private static function is_other_site( $site, $own ) {
+		$s  = self::state();
+		$is = ! empty( $s['site'] ) ? $s['site'] : ( $own && 'publish' === $own->post_status ? (string) get_post_meta( $own->ID, self::META_SITE, true ) : '' );
+		return '' !== $is && $is !== $site;
+	}
+
+	private static function site_in( $b ) {
+		return isset( $b['site'] ) && is_string( $b['site'] ) && preg_match( '/^[A-Za-z0-9-]{8,64}$/', $b['site'] ) ? $b['site'] : '';
 	}
 
 	private static function plain( $s ) {
@@ -175,12 +189,15 @@ class MSH_SEO_Hubs {
 				'new_url'   => '' !== $slug ? self::page_address( $slug ) : '',
 				// Hub links somebody put on this site by hand. Two sets of them would be double.
 				'by_hand'   => function_exists( 'tbs_hubs_map' ),
+				'other_site' => self::is_other_site( self::site_in( $b ), $own ),
+				'plain'     => '' === self::page_address( 'x' ),
 				'menus'     => $menus,
 				'menu'      => isset( $s['menu'][0] ) ? (int) $s['menu'][0] : 0,
 				'run'       => isset( $s['run'] ) ? $s['run'] : '',
 				'hub'       => $own ? array(
 					'id'     => $own->ID,
-					'url'    => get_permalink( $own ),
+					// Of a draft, WordPress would say ?page_id=12.
+					'url'    => 'publish' === $own->post_status ? get_permalink( $own ) : self::page_address( $own->post_name ),
 					'slug'   => $own->post_name,
 					'live'   => 'publish' === $own->post_status,
 					'edited' => self::is_edited( $own ),
@@ -267,9 +284,16 @@ class MSH_SEO_Hubs {
 		if ( function_exists( 'tbs_hubs_map' ) ) {
 			return self::no( 'msh_hub_by_hand', 'This website has hub links somebody added by hand.' );
 		}
+		$site = self::site_in( $b );
 		$old  = self::state();
 		$own  = self::own_page();
 		$next = $old;
+		if ( '' === $site || self::is_other_site( $site, $own ) ) {
+			return self::no( 'msh_hub_other', 'This WordPress has a hub from another website in MSH.' );
+		}
+		if ( '' === self::page_address( 'x' ) ) {
+			return self::no( 'msh_hub_plain', 'Choose readable addresses in WordPress first, under Settings, Permalinks.' );
+		}
 		$bad  = array();
 
 		// Everything is checked before anything is written.
@@ -298,20 +322,26 @@ class MSH_SEO_Hubs {
 		}
 		if ( isset( $b['merges'] ) ) {
 			$pairs = self::merges();
+			$new   = array();
 			foreach ( (array) $b['merges'] as $from => $to ) {
+				$new[ (int) $from ]   = (int) $to;
 				$pairs[ (int) $from ] = (int) $to;
 			}
 			$pairs = self::resolve_merges( $pairs );
 			if ( is_wp_error( $pairs ) ) {
 				return $pairs;
 			}
-			foreach ( $pairs as $from => $to ) {
+			// Only the new ones: an old article that was deleted since is no reason to stop.
+			foreach ( $new as $from => $unused ) {
+				$to = $pairs[ $from ];
 				if ( ! self::is_public( $from ) || ! self::is_public( $to ) || ( $own && $from === $own->ID ) ) {
 					return self::no( 'msh_hub_gone', 'One of the two articles is not public any more: ' . $from . ', ' . $to );
 				}
 				if ( self::rule_on( get_permalink( $to ) ) || self::rule_on( get_permalink( $from ) ) ) {
 					return self::no( 'msh_hub_rule', 'A redirect is set up already for one of these two addresses: ' . get_permalink( $from ) . ', ' . get_permalink( $to ) );
 				}
+				// For when the old article is deleted one day: its address still has visitors.
+				$next['paths'][ self::address_key( get_permalink( $from ) ) ] = $from;
 			}
 			$next['merges'] = $pairs;
 		}
@@ -343,10 +373,12 @@ class MSH_SEO_Hubs {
 			if ( is_wp_error( $id ) ) {
 				return self::no( 'msh_hub_write', 'WordPress did not save the hub page: ' . $id->get_error_message(), 500 );
 			}
+			update_post_meta( $id, self::META_SITE, $site );
 			$next['page_id'] = $id;
 			$next['title']   = $title;
 		}
-		$next['run'] = $run;
+		$next['run']  = $run;
+		$next['site'] = $site;
 		update_option( self::OPTION, $next );
 		self::forget_cached_copies();
 		return rest_ensure_response( self::report() );
@@ -404,9 +436,17 @@ class MSH_SEO_Hubs {
 					return self::no( 'msh_hub_newer', 'Something newer was published after this. Take that back first.' );
 				}
 			}
+			$now = self::state();
+			if ( isset( $now['run'] ) && $now['run'] === $run ) {
+				return self::no( 'msh_hub_old', 'How it was before this hub is not kept any more: only the last ' . self::KEEP . ' changes are. Put the hub page in the bin in WordPress to take it off.' );
+			}
 			return rest_ensure_response( array( 'already' => true ) + self::report() );
 		}
 		$now    = self::state();
+		if ( self::is_other_site( self::site_in( $b ), self::own_page() ) ) {
+			return self::no( 'msh_hub_other', 'This WordPress has a hub from another website in MSH.' );
+		}
+		$hidden = false;
 		$own    = self::own_page();
 		$kept   = false;
 		$before = is_array( $last['state'] ) ? $last['state'] : array();
@@ -416,6 +456,16 @@ class MSH_SEO_Hubs {
 				self::drop_menu_item( $now );
 			} else {
 				$before['menu'] = $now['menu'];
+			}
+		}
+		// A merged article that was deleted since cannot come back. Its address keeps leading to the one that stayed.
+		$gone = array();
+		foreach ( isset( $now['merges'] ) ? $now['merges'] : array() as $from => $to ) {
+			$was = get_post_status( $from );
+			if ( ! isset( $before['merges'][ $from ] ) && ( ! $was || 'trash' === $was ) ) {
+				$gone[]                    = (int) $from;
+				$before['merges'][ $from ] = $to;
+				$before['paths']           = array_merge( isset( $before['paths'] ) ? $before['paths'] : array(), array_filter( isset( $now['paths'] ) ? $now['paths'] : array(), function ( $id ) use ( $from ) { return (int) $id === (int) $from; } ) );
 			}
 		}
 		if ( $before ) {
@@ -428,10 +478,12 @@ class MSH_SEO_Hubs {
 				// A person wrote in it since. Their words stay; a page that was not there before still comes off the website.
 				$kept = true;
 				if ( ! $last['page'] || 'publish' !== $last['page']['status'] ) {
+					$hidden = true;
 					wp_update_post( array( 'ID' => $own->ID, 'post_status' => 'draft' ) );
 				}
 			} elseif ( $last['page'] ) {
-				$r = self::write_page( $own->ID, array( 'post_title' => $last['page']['title'], 'post_content' => $last['page']['content'], 'post_status' => $last['page']['status'] ), $last['page']['seo'] );
+				// A page somebody hid in the meantime stays hidden.
+				$r = self::write_page( $own->ID, array( 'post_title' => $last['page']['title'], 'post_content' => $last['page']['content'], 'post_status' => 'publish' === $own->post_status ? $last['page']['status'] : $own->post_status ), $last['page']['seo'] );
 				if ( is_wp_error( $r ) ) {
 					return self::no( 'msh_hub_write', 'WordPress did not save the hub page: ' . $r->get_error_message(), 500 );
 				}
@@ -442,7 +494,7 @@ class MSH_SEO_Hubs {
 		array_pop( $stack );
 		update_option( self::BEFORE, $stack, false );
 		self::forget_cached_copies();
-		return rest_ensure_response( array( 'edited_page_kept' => $kept ) + self::report() );
+		return rest_ensure_response( array( 'edited_page_kept' => $kept, 'page_hidden' => $hidden, 'gone' => $gone ) + self::report() );
 	}
 
 	/* ---- Menu ---- */
@@ -558,11 +610,18 @@ class MSH_SEO_Hubs {
 		return isset( $m[ $id ] ) && self::is_public( (int) $m[ $id ] ) ? (int) $m[ $id ] : 0;
 	}
 
+	/** The merged article that had this address before it was deleted, or 0. */
+	public static function deleted_at( $path ) {
+		$s = self::state();
+		return isset( $s['paths'][ $path ] ) ? (int) $s['paths'][ $path ] : 0;
+	}
+
 	public static function forward_merged() {
-		if ( is_admin() || ! is_singular() || is_preview() ) {
+		if ( is_admin() || is_preview() || ! ( is_singular() || is_404() ) || ! self::merges() ) {
 			return;
 		}
-		$to = self::merged_into( get_queried_object_id() );
+		$asked = self::address_key( esc_url_raw( wp_unslash( isset( $_SERVER['REQUEST_URI'] ) ? $_SERVER['REQUEST_URI'] : '' ) ) );
+		$to    = self::merged_into( is_404() ? self::deleted_at( $asked ) : get_queried_object_id() );
 		if ( ! $to ) {
 			return;
 		}
@@ -602,6 +661,11 @@ class MSH_SEO_Hubs {
 
 	public static function add_merged_ids( $ids ) {
 		return array_values( array_unique( array_merge( array_filter( (array) $ids ), array_keys( self::merges() ) ) ) );
+	}
+
+	/** Rank Math asks for each address on its own. */
+	public static function leave_out_entry( $entry, $type, $object ) {
+		return 'post' === $type && is_object( $object ) && isset( $object->ID ) && isset( self::merges()[ (int) $object->ID ] ) ? false : $entry;
 	}
 
 	public static function leave_out_of_sitemap( $args ) {

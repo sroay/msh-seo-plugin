@@ -102,6 +102,10 @@ check( 'left out of the main list', $left_out( true, false, array() ) );
 check( 'left out of a side list', $left_out( false, false, array( 'showing' => 1 ) ) );
 check( 'there for an app', ! $left_out( false, false, array() ) );
 check( 'there for the admin', ! $left_out( true, false, array( 'admin' => true ) ) );
+$flags = array();
+check( 'left out of Rank Math', false === $H::leave_out_entry( array( 'loc' => 'x' ), 'post', (object) array( 'ID' => 4 ) ) && array( 'loc' => 'x' ) === $H::leave_out_entry( array( 'loc' => 'x' ), 'post', (object) array( 'ID' => 3 ) ) );
+$option['paths'] = array( '/blog/p4' => 4 );
+check( 'deleted, and its address is still known', 4 === $H::deleted_at( '/blog/p4' ) && 0 === $H::deleted_at( '/blog/p5' ) );
 check( 'there when asked for by itself', ! $left_out( true, true, array() ) );
 
 echo $fail ? "$fail failed\n" : "hubs: all passed\n";
