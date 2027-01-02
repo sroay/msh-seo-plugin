@@ -28,6 +28,7 @@ class MSH_SEO_Hubs {
 	const META_KEY  = '_msh_hub';
 	const META_HASH = '_msh_hub_hash';
 	const META_SITE = '_msh_hub_site';
+	const META_NEXT = '_msh_hub_next';
 	const KEEP      = 10;
 
 	public static function init() {
@@ -99,7 +100,8 @@ class MSH_SEO_Hubs {
 	}
 
 	private static function is_edited( $post ) {
-		return (string) get_post_meta( $post->ID, self::META_HASH, true ) !== self::page_hash( $post );
+		// Or as we were about to save it, when WordPress was stopped before it could write down the rest.
+		return ! in_array( self::page_hash( $post ), array( (string) get_post_meta( $post->ID, self::META_HASH, true ), (string) get_post_meta( $post->ID, self::META_NEXT, true ) ), true );
 	}
 
 	/** One WordPress, two websites in MSH: the hub belongs to the one that made it. */
@@ -388,10 +390,12 @@ class MSH_SEO_Hubs {
 		return MSH_SEO_Hand_Edit::machine(
 			function () use ( $id, $fields, $seo ) {
 				$fields += array( 'post_type' => 'page', 'comment_status' => 'closed', 'ping_status' => 'closed' );
+				$next    = md5( $fields['post_title'] . "\n" . $fields['post_content'] );
 				if ( $id ) {
 					$fields['ID'] = $id;
+					update_post_meta( $id, self::META_NEXT, $next );
 				} else {
-					$fields['meta_input'] = array( self::META_KEY => 'main' );
+					$fields['meta_input'] = array( self::META_KEY => 'main', self::META_NEXT => $next );
 				}
 				$id = $id ? wp_update_post( wp_slash( $fields ), true ) : wp_insert_post( wp_slash( $fields ), true );
 				if ( is_wp_error( $id ) ) {
@@ -407,6 +411,7 @@ class MSH_SEO_Hubs {
 				// Read back: what WordPress kept, not what was sent.
 				clean_post_cache( $id );
 				update_post_meta( $id, self::META_HASH, self::page_hash( get_post( $id ) ) );
+				delete_post_meta( $id, self::META_NEXT );
 				return $id;
 			}
 		);
@@ -423,6 +428,55 @@ class MSH_SEO_Hubs {
 		);
 	}
 
+	/**
+	 * How it was before this run is not kept any more: only the last changes are. Merges are taken out one by one, and of a hub
+	 * the whole of it comes off, because there is nothing to put in its place. Null when there is nothing of this run left.
+	 */
+	private static function undo_unkept( $run, $merges, $none_kept ) {
+		$now = self::state();
+		if ( $merges ) {
+			$gone = array();
+			$did  = false;
+			foreach ( $merges as $from ) {
+				if ( ! isset( $now['merges'][ $from ] ) ) {
+					continue;
+				}
+				$was = get_post_status( $from );
+				if ( ! $was || 'trash' === $was ) {
+					$gone[] = $from;
+					continue;
+				}
+				unset( $now['merges'][ $from ] );
+				$now['paths'] = array_diff( isset( $now['paths'] ) ? $now['paths'] : array(), array( $from ) );
+				$did          = true;
+			}
+			if ( $did ) {
+				$now['run'] = '';
+				update_option( self::OPTION, $now );
+				self::forget_cached_copies();
+			}
+			return rest_ensure_response( array( 'gone' => $gone ) + self::report() );
+		}
+		$is = isset( $now['run'] ) ? $now['run'] : '';
+		if ( empty( $now['page_id'] ) || ( $is !== $run && ! ( '' === $is && $none_kept ) ) ) {
+			return null;
+		}
+		self::drop_menu_item( $now );
+		$left = array_intersect_key( $now, array( 'merges' => 1, 'paths' => 1, 'site' => 1 ) );
+		if ( empty( $left['merges'] ) ) {
+			delete_option( self::OPTION );
+		} else {
+			update_option( self::OPTION, $left );
+		}
+		$own    = self::own_page();
+		$edited = $own && self::is_edited( $own );
+		if ( $own ) {
+			wp_update_post( array( 'ID' => $own->ID, 'post_status' => 'draft' ) );
+		}
+		self::forget_cached_copies();
+		return rest_ensure_response( array( 'off' => true, 'edited_page_kept' => $edited, 'page_hidden' => $edited ) + self::report() );
+	}
+
 	/** Back to before one run, the newest. Sent again, or for a run that never arrived, it changes nothing. */
 	public static function rest_undo( $request ) {
 		$b     = (array) $request->get_json_params();
@@ -436,9 +490,12 @@ class MSH_SEO_Hubs {
 					return self::no( 'msh_hub_newer', 'Something newer was published after this. Take that back first.' );
 				}
 			}
-			$now = self::state();
-			if ( isset( $now['run'] ) && $now['run'] === $run ) {
-				return self::no( 'msh_hub_old', 'How it was before this hub is not kept any more: only the last ' . self::KEEP . ' changes are. Put the hub page in the bin in WordPress to take it off.' );
+			if ( self::is_other_site( self::site_in( $b ), self::own_page() ) ) {
+				return self::no( 'msh_hub_other', 'This WordPress has a hub from another website in MSH.' );
+			}
+			$old = self::undo_unkept( $run, isset( $b['merges'] ) ? array_map( 'intval', (array) $b['merges'] ) : array(), ! $stack );
+			if ( $old ) {
+				return $old;
 			}
 			$left = array();
 			foreach ( array_keys( self::merges() ) as $from ) {
