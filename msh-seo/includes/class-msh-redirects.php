@@ -261,7 +261,11 @@ class MSH_SEO_Redirects {
         }
 
         if ( $redirect ) {
-            $target = $redirect->target_url;
+            $target = MSH_SEO_Hubs::final_address( $redirect->target_url, $path );
+            if ( '' === $target ) {
+                // The article this rule led to was merged into the page that is asked for: it is here already.
+                return;
+            }
 
             // Carry the query across when the match was on path alone.
             // Dropping it would silently destroy campaign attribution on every
