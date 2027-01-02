@@ -229,7 +229,7 @@ class MSH_SEO_Sitemap {
             )
         );
 
-        self::render_urlset( $posts );
+        self::render_urlset( self::without_merged( $posts ) );
     }
 
     /**
@@ -256,7 +256,15 @@ class MSH_SEO_Sitemap {
             )
         );
 
-        self::render_urlset( $pages );
+        self::render_urlset( self::without_merged( $pages ) );
+    }
+
+    /** An article merged into another one sends visitors on, so it has no place in a sitemap. */
+    private static function without_merged( $rows ) {
+        $gone = array_flip( MSH_SEO_Hubs::add_merged_ids( array() ) );
+        return array_values( array_filter( (array) $rows, static function ( $row ) use ( $gone ) {
+            return ! isset( $gone[ (int) $row->ID ] );
+        } ) );
     }
 
     /**

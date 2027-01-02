@@ -4,7 +4,7 @@ Tags: seo, schema, xml sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.7
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -181,6 +181,11 @@ Privacy Policy: https://marketingsohigh.com/privacy
 
 == Changelog ==
 
+= 1.8.0 =
+* New: topic hubs. Marketing So High can add one page that lists your articles by topic, a line above each article that leads back to it, and a short list of related articles below. The text of your articles is not changed: switch the plugin off and they are as you wrote them.
+* New: two articles about the same thing can be merged after you approve it. The old address leads to the article that stays in one step, and the old article stays in WordPress.
+* Everything a hub changes can be taken back from your Marketing So High account.
+
 = 1.6.7 =
 * Undo for main pages: the old search title and description go back exactly as they were, however long, and with the variables Yoast SEO and Rank Math use. It also works on a page that was taken offline since, and on a site that has another SEO plugin by now.
 * Fixed: a good description could be taken for garbled text when it had a name like "SaaS" or "WordPress" and a long word like "automatically" in it. It was then not shown, and "Auto-Generate All" would have replaced it. What you write yourself is now always shown.
@@ -294,6 +299,9 @@ Privacy Policy: https://marketingsohigh.com/privacy
 For releases before 1.3.0, see [changelog.txt](https://plugins.svn.wordpress.org/msh-seo/trunk/changelog.txt).
 
 == Upgrade Notice ==
+
+= 1.8.0 =
+Topic hubs: a page that lists your articles by topic, with links between them, without changing the articles.
 
 = 1.6.7 =
 The search titles and descriptions you save are shown, also on Divi and on the shop page, and what MSH changed can be put back exactly.
