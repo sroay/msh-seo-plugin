@@ -497,12 +497,13 @@ class MSH_SEO_Hubs {
 
 	/* ---- What a visitor sees ---- */
 
-	private static function link( $id ) {
+	/** @param string $words What the link says; the article's own title when left out. */
+	private static function link( $id, $words = '' ) {
 		$m = self::merges();
 		if ( isset( $m[ $id ] ) || ! self::is_public( $id ) ) {
 			return '';
 		}
-		return '<a href="' . esc_url( get_permalink( $id ) ) . '">' . esc_html( wp_strip_all_tags( get_the_title( $id ) ) ) . '</a>';
+		return '<a href="' . esc_url( get_permalink( $id ) ) . '">' . ( '' !== $words ? esc_html( $words ) : esc_html( wp_strip_all_tags( get_the_title( $id ) ) ) ) . '</a>';
 	}
 
 	/** Host and path of every link in a text, so that an article already linked by its author is not listed again. */
@@ -530,15 +531,14 @@ class MSH_SEO_Hubs {
 		if ( ! $id || $id !== get_queried_object_id() || ! isset( $s['posts'][ $id ] ) || function_exists( 'tbs_hubs_map' ) || false !== strpos( $content, 'class="msh-hub-up"' ) ) {
 			return $content;
 		}
-		$hub = self::link( (int) $s['page_id'] );
+		$hub = self::link( (int) $s['page_id'], $s['title'] );
 		if ( '' === $hub ) {
 			return $content;
 		}
-		$hub                   = preg_replace( '/>.*</s', '>' . esc_html( $s['title'] ) . '<', $hub, 1 );
 		list( $topic, $next ) = $s['posts'][ $id ];
 		$page                  = isset( $s['topics'][ $topic ] ) ? (int) $s['topics'][ $topic ] : 0;
-		$topic_link            = $page && $page !== $id ? self::link( $page ) : '';
-		$up                    = $topic_link ? preg_replace( '/>.*</s', '>' . esc_html( $topic ) . '<', $topic_link, 1 ) : esc_html( $topic );
+		$topic_link            = $page && $page !== $id ? self::link( $page, $topic ) : '';
+		$up                    = '' !== $topic_link ? $topic_link : esc_html( $topic );
 		$have                  = self::linked_in( $content );
 		$items                 = '';
 		foreach ( $next as $n ) {
@@ -592,8 +592,9 @@ class MSH_SEO_Hubs {
 		return self::address_key( $url ) === rtrim( $asked_path, '/' ) ? '' : $url;
 	}
 
+	/** Every list a visitor sees, side lists included. Not the admin, not what an app reads, and not an article asked for by itself. */
 	public static function leave_out_merged( $q ) {
-		if ( is_admin() || ! $q->is_main_query() || $q->is_singular() || ! self::merges() ) {
+		if ( is_admin() || ( ! $q->is_main_query() && ! did_action( 'template_redirect' ) ) || $q->is_singular() || ! self::merges() ) {
 			return;
 		}
 		$q->set( 'post__not_in', self::add_merged_ids( $q->get( 'post__not_in' ) ) );
