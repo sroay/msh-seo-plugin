@@ -601,7 +601,7 @@ class MSH_SEO_Hubs {
 	}
 
 	public static function add_merged_ids( $ids ) {
-		return array_values( array_unique( array_merge( (array) $ids, array_keys( self::merges() ) ) ) );
+		return array_values( array_unique( array_merge( array_filter( (array) $ids ), array_keys( self::merges() ) ) ) );
 	}
 
 	public static function leave_out_of_sitemap( $args ) {
