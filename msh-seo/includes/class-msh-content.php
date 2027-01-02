@@ -185,6 +185,7 @@ class MSH_SEO_Content {
 		if ( array_key_exists( 'description', $seo ) ) {
 			self::set_meta( $post_id, '_msh_seo_description', sanitize_text_field( (string) $seo['description'] ) );
 		}
+		MSH_SEO_Article_SEO::copy( $post_id, $seo );
 		if ( array_key_exists( 'focus_keyword', $seo ) ) {
 			self::set_meta( $post_id, '_msh_seo_focus_keyword', sanitize_text_field( (string) $seo['focus_keyword'] ) );
 		}
